@@ -21,20 +21,58 @@ class DashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  final _scrollController = ScrollController();
   bool _isAddRevealed = false;
   static const _revealThreshold = 60.0;
 
-  bool _handleScrollNotification(ScrollNotification notification) {
-    if (notification is ScrollUpdateNotification) {
-      if (notification.metrics.pixels < -_revealThreshold &&
-          !_isAddRevealed) {
-        HapticFeedback.lightImpact();
-        setState(() => _isAddRevealed = true);
-      } else if (notification.metrics.pixels >= 0 && _isAddRevealed) {
-        setState(() => _isAddRevealed = false);
-      }
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    if (_scrollController.offset < -_revealThreshold && !_isAddRevealed) {
+      HapticFeedback.lightImpact();
+      setState(() => _isAddRevealed = true);
+    } else if (_scrollController.offset >= 0 && _isAddRevealed) {
+      setState(() => _isAddRevealed = false);
     }
-    return false;
+  }
+
+  Future<void> _onRefresh() async {
+    await Future.delayed(const Duration(milliseconds: 300));
+  }
+
+  void _deleteTile(DashboardSection section) {
+    final title = _tileTitle(section);
+    ref.read(dashboardSectionsProvider.notifier).remove(section);
+    HapticFeedback.mediumImpact();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 5),
+          behavior: SnackBarBehavior.floating,
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () {
+              ref.read(dashboardSectionsProvider.notifier).add(section);
+            },
+          ),
+          content: Text('"$title" removed'),
+        ),
+      );
   }
 
   @override
@@ -104,121 +142,75 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 ],
               ),
             )
-              : NotificationListener<ScrollNotification>(
-                  onNotification: _handleScrollNotification,
-                  child: Stack(
-                    children: [
-                      ReorderableListView.builder(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-                        itemCount: sections.length,
-                        buildDefaultDragHandles: true,
-                        onReorderItem: (oldIndex, newIndex) {
-                          ref
-                              .read(dashboardSectionsProvider.notifier)
-                              .reorder(oldIndex, newIndex);
-                        },
-                        proxyDecorator: (child, _, _) => Transform(
-                          transform: Matrix4.diagonal3Values(1.05, 1.05, 1.0)
-                            ..rotateZ(0.02),
-                          child: Material(
-                            elevation: 12,
-                            borderRadius: BorderRadius.circular(12),
-                            child: child,
-                          ),
-                        ),
-                        itemBuilder: (_, index) {
-                    final section = sections[index];
-                    return Dismissible(
-                      key: ValueKey(section),
-                      direction: DismissDirection.horizontal,
-                      confirmDismiss: (direction) async {
-                        if (direction == DismissDirection.endToStart) {
-                          final confirmed = await showDialog<bool>(
-                            context: context,
-                            builder: (ctx) => AlertDialog(
-                              title: const Text('Delete tile'),
-                              content: Text(
-                                  'Remove ${_tileTitle(section)} from dashboard?'),
-                              actions: [
-                                TextButton(
-                                    onPressed: () =>
-                                        Navigator.pop(ctx, false),
-                                    child: const Text('Cancel')),
-                                TextButton(
-                                    onPressed: () =>
-                                        Navigator.pop(ctx, true),
-                                    child: const Text('Delete')),
-                              ],
-                            ),
-                          );
-                          if (confirmed == true) {
-                            HapticFeedback.mediumImpact();
-                            ref
-                                .read(dashboardSectionsProvider.notifier)
-                                .remove(section);
-                          }
-                          return false;
-                        } else {
-                          _showTileSettings(section);
-                          return false;
-                        }
+          : PrimaryScrollController(
+              controller: _scrollController,
+              child: RefreshIndicator(
+                onRefresh: _onRefresh,
+                child: Stack(
+                  children: [
+                    ReorderableListView.builder(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+                      itemCount: sections.length,
+                      buildDefaultDragHandles: true,
+                      onReorderItem: (oldIndex, newIndex) {
+                        ref
+                            .read(dashboardSectionsProvider.notifier)
+                            .reorder(oldIndex, newIndex);
                       },
-                      background: Container(
-                        alignment: Alignment.centerLeft,
-                        padding: const EdgeInsets.only(left: 24),
-                        decoration: BoxDecoration(
-                          color: colorScheme.primaryContainer,
+                      proxyDecorator: (child, _, _) => Transform(
+                        transform: Matrix4.diagonal3Values(1.05, 1.05, 1.0)
+                          ..rotateZ(0.02),
+                        child: Material(
+                          elevation: 12,
                           borderRadius: BorderRadius.circular(12),
+                          child: child,
                         ),
-                        child: Icon(Icons.settings,
-                            color: colorScheme.primary),
                       ),
-                      secondaryBackground: Container(
-                        alignment: Alignment.centerRight,
-                        padding: const EdgeInsets.only(right: 24),
-                        decoration: BoxDecoration(
-                          color: colorScheme.errorContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(Icons.delete, color: colorScheme.error),
-                      ),
-                      child: _TileCard(
-                        section: section,
-                        now: now,
-                        ref: ref,
-                      ),
-                    );
-                  },
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 24,
-                  child: Center(
-                    child: AnimatedOpacity(
-                      opacity: _isAddRevealed ? 1.0 : 0.0,
-                      duration: const Duration(milliseconds: 200),
-                      child: IgnorePointer(
-                        ignoring: !_isAddRevealed,
-                        child: AnimatedScale(
-                          scale: _isAddRevealed ? 1.0 : 0.5,
+                      itemBuilder: (_, index) {
+                        final section = sections[index];
+                        return _SwipeableTile(
+                          key: ValueKey(section),
+                          section: section,
+                          onDelete: () => _deleteTile(section),
+                          onSettings: () => _showTileSettings(section),
+                          child: _TileCard(
+                            section: section,
+                            now: now,
+                            ref: ref,
+                          ),
+                        );
+                      },
+                    ),
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 24,
+                      child: Center(
+                        child: AnimatedOpacity(
+                          opacity: _isAddRevealed ? 1.0 : 0.0,
                           duration: const Duration(milliseconds: 200),
-                          child: FilledButton.icon(
-                            onPressed: _isAddRevealed
-                                ? () => _showAddSheet(context)
-                                : null,
-                            icon: const Icon(Icons.add),
-                            label: const Text('Add tile'),
+                          child: IgnorePointer(
+                            ignoring: !_isAddRevealed,
+                            child: AnimatedScale(
+                              scale: _isAddRevealed ? 1.0 : 0.5,
+                              duration: const Duration(milliseconds: 200),
+                              child: FilledButton.icon(
+                                onPressed: _isAddRevealed
+                                    ? () => _showAddSheet(context)
+                                    : null,
+                                icon: const Icon(Icons.add),
+                                label: const Text('Add tile'),
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-                    ],
-                  ),
-                ),
+              ),
+            ),
     );
   }
 
@@ -312,6 +304,129 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 }
 
+// ── Swipeable Tile (dead zone + haptic + background) ──
+
+class _SwipeableTile extends StatefulWidget {
+  final DashboardSection section;
+  final Widget child;
+  final VoidCallback onDelete;
+  final VoidCallback onSettings;
+
+  const _SwipeableTile({
+    super.key,
+    required this.section,
+    required this.child,
+    required this.onDelete,
+    required this.onSettings,
+  });
+
+  @override
+  State<_SwipeableTile> createState() => _SwipeableTileState();
+}
+
+class _SwipeableTileState extends State<_SwipeableTile>
+    with SingleTickerProviderStateMixin {
+  double _dragX = 0.0;
+  bool _hapticsTriggered = false;
+  static const _deadZone = 30.0;
+  static const _dismissFraction = 0.4;
+
+  void _onPanUpdate(DragUpdateDetails d) {
+    final rawX = _dragX + d.delta.dx;
+    final absX = rawX.abs();
+    final sign = rawX.sign;
+
+    if (absX <= _deadZone) {
+      setState(() => _dragX = rawX);
+      return;
+    }
+    final past = (absX - _deadZone) * 0.55;
+    _dragX = sign * (_deadZone + past);
+    setState(() {});
+
+    final width = context.size?.width ?? 400;
+    final reached = absX > width * _dismissFraction;
+    if (reached && !_hapticsTriggered) {
+      HapticFeedback.mediumImpact();
+      _hapticsTriggered = true;
+    } else if (!reached && _hapticsTriggered) {
+      _hapticsTriggered = false;
+    }
+  }
+
+  void _onPanEnd(DragEndDetails d) {
+    final width = context.size?.width ?? 400;
+    _hapticsTriggered = false;
+    if (_dragX.abs() > width * _dismissFraction) {
+      if (_dragX < 0) {
+        widget.onDelete();
+      } else {
+        widget.onSettings();
+      }
+    }
+    setState(() => _dragX = 0.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isRightSwipe = _dragX > 0;
+    final absX = _dragX.abs();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: GestureDetector(
+        onPanUpdate: _onPanUpdate,
+        onPanEnd: _onPanEnd,
+        child: Stack(
+          children: [
+            if (isRightSwipe)
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: absX,
+                child: Container(
+                  alignment: Alignment.centerLeft,
+                  padding: const EdgeInsets.only(left: 20),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.settings,
+                      color: colorScheme.primary),
+                ),
+              ),
+            if (!isRightSwipe && absX > 0)
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: absX,
+                child: Container(
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.only(right: 20),
+                  decoration: BoxDecoration(
+                    color: colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.delete,
+                      color: colorScheme.error),
+                ),
+              ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+              transform: Matrix4.translationValues(_dragX, 0, 0),
+              child: widget.child,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ── Tile Card ──
 
 class _TileCard extends StatelessWidget {
@@ -327,29 +442,26 @@ class _TileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Icon(section.icon,
-                      size: 18,
-                      color: Theme.of(context).colorScheme.primary),
-                  const SizedBox(width: 8),
-                  Text(_title(),
-                      style: Theme.of(context).textTheme.titleSmall),
-                ],
-              ),
-              const SizedBox(height: 8),
-              _buildContent(context),
-            ],
-          ),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Icon(section.icon,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                Text(_title(),
+                    style: Theme.of(context).textTheme.titleSmall),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _buildContent(context),
+          ],
         ),
       ),
     );
@@ -512,7 +624,6 @@ class _HabitsContent extends ConsumerWidget {
           return Text('No habits yet',
               style: TextStyle(color: colorScheme.onSurfaceVariant));
         }
-
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -601,7 +712,6 @@ class _HabitTile extends ConsumerWidget {
                 ],
               ),
             ),
-          // Compact week dots
           _WeekDots(
             completedDates: completedDates,
             color: color,
@@ -610,7 +720,7 @@ class _HabitTile extends ConsumerWidget {
           const SizedBox(width: 6),
           SizedBox(
             height: 26,
-            width: 72,
+            width: 68,
             child: FilledButton.tonal(
               onPressed: () =>
                   ref.read(habitToggleTodayProvider)(habit.id),
@@ -652,7 +762,7 @@ class _HabitTile extends ConsumerWidget {
   }
 }
 
-// ── Compact Week Dots (no overflow) ──
+// ── Compact Week Dots ──
 
 class _WeekDots extends StatelessWidget {
   final Set<DateTime> completedDates;
@@ -667,6 +777,7 @@ class _WeekDots extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final weekday = now.weekday;
     final monday = now.subtract(Duration(days: weekday - 1));
 
@@ -687,14 +798,11 @@ class _WeekDots extends StatelessWidget {
             color: isCompleted
                 ? color.withValues(alpha: 0.7)
                 : isToday
-                    ? Theme.of(context)
-                        .colorScheme
-                        .primary
-                        .withValues(alpha: 0.3)
+                    ? colorScheme.primary.withValues(alpha: 0.3)
                     : null,
             border: isToday
                 ? Border.all(
-                    color: Theme.of(context).colorScheme.primary,
+                    color: colorScheme.primary,
                     width: 1.5)
                 : null,
           ),
@@ -705,10 +813,7 @@ class _WeekDots extends StatelessWidget {
                     height: 4,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: 0.2),
+                      color: colorScheme.onSurface.withValues(alpha: 0.2),
                     ),
                   ),
                 )
