@@ -44,7 +44,10 @@ class FontSettings {
 
 enum DashboardSection {
   tasks('checklist', Icons.checklist),
-  habits('self_improvement', Icons.self_improvement);
+  habits('self_improvement', Icons.self_improvement),
+  pomodoro('pomodoro', Icons.timer_outlined),
+  badHabits('bad_habits', Icons.block),
+  statistics('statistics', Icons.bar_chart);
 
   final String id;
   final IconData icon;
