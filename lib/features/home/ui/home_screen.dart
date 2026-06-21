@@ -221,6 +221,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final configs = ref.read(tileConfigProvider);
     final config = configs[section] ?? const TileConfig();
     int? selectedColor = config.color;
+    double? selectedHeight = config.height;
 
     showModalBottomSheet(
       context: context,
@@ -300,6 +301,69 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     )),
                   ],
                 ),
+                const SizedBox(height: 20),
+                // Tile height
+                Text('Tile height',
+                    style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    GestureDetector(
+                      onTap: () => setSheetState(
+                          () => selectedHeight = null),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: selectedHeight == null
+                              ? colorScheme.primaryContainer
+                              : null,
+                          borderRadius:
+                              BorderRadius.circular(8),
+                          border: Border.all(
+                            color: selectedHeight == null
+                                ? colorScheme.primary
+                                : colorScheme.outline,
+                          ),
+                        ),
+                        child: Text('Auto',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              color: selectedHeight == null
+                                  ? colorScheme
+                                      .onPrimaryContainer
+                                  : colorScheme
+                                      .onSurface,
+                            )),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Slider(
+                        value: selectedHeight?.toDouble() ?? 50,
+                        min: 50,
+                        max: 600,
+                        divisions: 11,
+                        label: selectedHeight != null
+                            ? '${selectedHeight!.round()} px'
+                            : 'Auto',
+                        onChanged: (v) => setSheetState(
+                            () => selectedHeight = v),
+                      ),
+                    ),
+                    SizedBox(
+                      width: 48,
+                      child: Text(
+                        selectedHeight != null
+                            ? '${selectedHeight!.round()}'
+                            : 'Auto',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
@@ -308,6 +372,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       final notifier =
                           ref.read(tileConfigProvider.notifier);
                       notifier.setColor(section, selectedColor);
+                      notifier.setHeight(
+                          section, selectedHeight);
                       Navigator.pop(ctx);
                     },
                     child: const Text('Save'),
@@ -517,6 +583,9 @@ class _TileCard extends ConsumerWidget {
       margin: EdgeInsets.zero,
       clipBehavior: tintColor != null ? Clip.antiAlias : Clip.none,
       child: Container(
+        constraints: config.height != null
+            ? BoxConstraints(minHeight: config.height!)
+            : null,
         decoration: tintColor != null
             ? BoxDecoration(color: tintColor)
             : null,
@@ -705,19 +774,21 @@ class _HabitsContent extends ConsumerWidget {
               style:
                   TextStyle(color: colorScheme.onSurfaceVariant));
         }
-        final width =
-            (MediaQuery.of(context).size.width - (16 + 24 + 12)) /
-                2;
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: habits
-              .map((h) => SizedBox(
-                    width: width,
-                    child: _HabitCell(
-                        habit: h, now: now),
-                  ))
-              .toList(),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final width = (constraints.maxWidth - 8) / 2;
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: habits
+                  .map((h) => SizedBox(
+                        width: width,
+                        child: _HabitCell(
+                            habit: h, now: now),
+                      ))
+                  .toList(),
+            );
+          },
         );
       },
       error: (e, _) => Text('Error: $e'),
@@ -737,6 +808,7 @@ class _HabitCell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
     final color = habit.colorValue;
     final streak = ref.watch(habitStreakProvider(habit.id));
     final todayDone = ref.watch(habitTodayStatusProvider(habit.id));
@@ -747,11 +819,18 @@ class _HabitCell extends ConsumerWidget {
 
     return Card(
       margin: EdgeInsets.zero,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+            color: color.withValues(alpha: 0.2)),
+      ),
+      color: colorScheme.surfaceContainerLow,
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: () => context.push('/habits/${habit.id}'),
         child: Padding(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(10),
           child: Column(
             children: [
               Row(
@@ -766,7 +845,7 @@ class _HabitCell extends ConsumerWidget {
                     child: Icon(_habitIcon(habit.icon ?? 'favorite'),
                         color: color, size: 14),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(habit.name,
                         style: Theme.of(context)
@@ -775,13 +854,13 @@ class _HabitCell extends ConsumerWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
                   ),
-                  const SizedBox(width: 2),
+                  const SizedBox(width: 4),
                   _StreakBadge(
                       streak: streak,
                       todayDone: todayDone),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Center(
                 child: _WeekSquares(
                   completedDates: completedDates,
@@ -791,7 +870,7 @@ class _HabitCell extends ConsumerWidget {
                   weekStart: weekStart,
                 ),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   const Expanded(child: SizedBox()),
@@ -980,7 +1059,7 @@ class _StreakBadgeState extends State<_StreakBadge>
     final digits = textStr.length;
 
     return Container(
-      width: 44,
+      width: 56,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6),
@@ -1003,6 +1082,7 @@ class _StreakBadgeState extends State<_StreakBadge>
                       textStr,
                       style: textStyle,
                       textAlign: TextAlign.right,
+                      maxLines: 1,
                     ),
             ),
           ),
@@ -1055,7 +1135,7 @@ class _AutoScrollTextState extends State<_AutoScrollText> {
         final scroll = (_textWidth - constraints.maxWidth + 8).clamp(0.0, double.infinity);
         return Transform.translate(
           offset: Offset(-widget.anim.value * scroll, 0),
-          child: Text(widget.text, style: widget.style, key: _key),
+          child: Text(widget.text, style: widget.style, maxLines: 1, key: _key),
         );
       },
     );

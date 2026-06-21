@@ -58,16 +58,20 @@ enum WeekStart { monday, sunday }
 
 class TileConfig {
   final int? color;
+  final double? height;
 
   const TileConfig({
     this.color,
+    this.height,
   });
 
   Map<String, dynamic> toJson() => {
         if (color != null) 'color': color,
+        if (height != null) 'height': height,
       };
 
   factory TileConfig.fromJson(Map<String, dynamic> json) => TileConfig(
         color: json['color'] as int?,
+        height: (json['height'] as num?)?.toDouble(),
       );
 }

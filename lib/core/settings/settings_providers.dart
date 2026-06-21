@@ -68,9 +68,19 @@ class TileConfigNotifier
   TileConfigNotifier() : super(SettingsService.getTileConfigs());
 
   void setColor(DashboardSection section, int? color) {
+    final current = state[section] ?? const TileConfig();
     state = {
       ...state,
-      section: TileConfig(color: color),
+      section: TileConfig(color: color, height: current.height),
+    };
+    SettingsService.setTileConfigs(state);
+  }
+
+  void setHeight(DashboardSection section, double? height) {
+    final current = state[section] ?? const TileConfig();
+    state = {
+      ...state,
+      section: TileConfig(color: current.color, height: height),
     };
     SettingsService.setTileConfigs(state);
   }
