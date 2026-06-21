@@ -981,8 +981,10 @@ class _MarkButton extends ConsumerWidget {
     return SizedBox(
       height: 30,
       child: FilledButton.tonal(
-        onPressed: () =>
-            ref.read(habitToggleTodayProvider)(habitId),
+        onPressed: () {
+          HapticFeedback.lightImpact();
+          ref.read(habitToggleTodayProvider)(habitId);
+        },
         style: FilledButton.styleFrom(
           padding: EdgeInsets.zero,
           backgroundColor: isCompleted
@@ -1027,12 +1029,10 @@ class _StreakBadgeState extends State<_StreakBadge>
     with SingleTickerProviderStateMixin {
   late AnimationController _anim;
   bool _overflow = false;
-  int _prevStreak = 0;
 
   @override
   void initState() {
     super.initState();
-    _prevStreak = widget.streak;
     _anim = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 3000),
@@ -1045,7 +1045,6 @@ class _StreakBadgeState extends State<_StreakBadge>
   void didUpdateWidget(_StreakBadge old) {
     super.didUpdateWidget(old);
     if (old.streak != widget.streak) {
-      _prevStreak = old.streak;
       _overflow = '${widget.streak}'.length > 2;
       if (_overflow) {
         _anim.repeat(reverse: true);
@@ -1087,45 +1086,35 @@ class _StreakBadgeState extends State<_StreakBadge>
                 size: 15, color: streakColor),
           ),
           const SizedBox(width: 2),
-          ClipRect(
-            child: digits > 2
-                ? _AutoScrollText(
-                    text: textStr,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: streakColor,
-                    ),
-                    anim: _anim,
-                  )
-                : AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    transitionBuilder: (child, anim) {
-                      final fromAbove =
-                          widget.streak > _prevStreak;
-                      return SlideTransition(
-                        position: Tween<Offset>(
-                          begin: Offset(
-                              0, fromAbove ? -1.0 : 1.0),
-                          end: Offset.zero,
-                        ).animate(CurvedAnimation(
-                            parent: anim,
-                            curve: Curves.easeOutBack)),
-                        child: child,
-                      );
-                    },
-                    child: Text(
-                      textStr,
-                      key: ValueKey(widget.streak),
+          Expanded(
+            child: ClipRect(
+              child: digits > 2
+                  ? _AutoScrollText(
+                      text: textStr,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: streakColor,
                       ),
-                      textAlign: TextAlign.right,
-                      maxLines: 1,
+                      anim: _anim,
+                    )
+                  : AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      transitionBuilder: (child, anim) =>
+                          FadeTransition(opacity: anim, child: child),
+                      child: Text(
+                        textStr,
+                        key: ValueKey(widget.streak),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: streakColor,
+                        ),
+                        textAlign: TextAlign.right,
+                        maxLines: 1,
+                      ),
                     ),
-                  ),
+            ),
           ),
         ],
       ),
