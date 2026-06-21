@@ -589,24 +589,25 @@ class _TileCard extends ConsumerWidget {
         decoration: tintColor != null
             ? BoxDecoration(color: tintColor)
             : null,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Icon(section.icon,
-                      size: 22,
-                      color: colorScheme.primary),
-                  const SizedBox(width: 10),
-                  Text(_title(),
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge),
-                ],
-              ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Icon(section.icon,
+                        size: 22,
+                        color: colorScheme.primary),
+                    const SizedBox(width: 10),
+                    Text(_title(),
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleLarge
+                            ?.copyWith(fontSize: 23)),
+                  ],
+                ),
               const SizedBox(height: 10),
               _buildContent(context, ref, config),
             ],
@@ -739,7 +740,7 @@ class _TaskTile extends ConsumerWidget {
             child: Text(
               task.title,
               style: TextStyle(
-                fontSize: 13,
+                fontSize: 14,
                 decoration: task.isCompleted
                     ? TextDecoration.lineThrough
                     : null,
@@ -836,25 +837,26 @@ class _HabitCell extends ConsumerWidget {
               Row(
                 children: [
                   Container(
-                    width: 24,
-                    height: 24,
+                    width: 25,
+                    height: 25,
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Icon(_habitIcon(habit.icon ?? 'favorite'),
-                        color: color, size: 14),
+                        color: color, size: 15),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(habit.name,
                         style: Theme.of(context)
                             .textTheme
-                            .bodyMedium,
+                            .bodyMedium
+                            ?.copyWith(fontSize: 15),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(width: 6),
                   _StreakBadge(
                       streak: streak,
                       todayDone: todayDone),
@@ -912,7 +914,7 @@ class _WeekSquares extends ConsumerWidget {
         weekStart == WeekStart.monday ? 1 : 7;
     final firstDay = nowDate
         .subtract(Duration(days: (weekday - firstDayOffset) % 7));
-    const sqSize = 18.0;
+    const sqSize = 20.0;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -931,7 +933,7 @@ class _WeekSquares extends ConsumerWidget {
           child: Container(
             width: sqSize,
             height: sqSize,
-            margin: const EdgeInsets.symmetric(horizontal: 1.5),
+            margin: const EdgeInsets.symmetric(horizontal: 2),
             decoration: BoxDecoration(
               color: isCompleted
                   ? color.withValues(alpha: 0.7)
@@ -969,7 +971,7 @@ class _MarkButton extends ConsumerWidget {
     final isCompleted =
         ref.watch(habitTodayStatusProvider(habitId));
     return SizedBox(
-      height: 28,
+      height: 30,
       child: FilledButton.tonal(
         onPressed: () =>
             ref.read(habitToggleTodayProvider)(habitId),
@@ -982,7 +984,7 @@ class _MarkButton extends ConsumerWidget {
         child: Text(
           isCompleted ? 'Done' : 'Mark',
           style: TextStyle(
-              fontSize: 14,
+              fontSize: 15,
               color: isCompleted ? Colors.green : null),
         ),
       ),
@@ -1048,7 +1050,7 @@ class _StreakBadgeState extends State<_StreakBadge>
         ? (widget.streak >= 7 ? Colors.deepOrange : Colors.orange)
         : Colors.grey;
 
-    const fontSize = 12.0;
+    const fontSize = 13.0;
     final textStyle = TextStyle(
       fontSize: fontSize,
       fontWeight: FontWeight.w600,
@@ -1059,8 +1061,8 @@ class _StreakBadgeState extends State<_StreakBadge>
     final digits = textStr.length;
 
     return Container(
-      width: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      width: 60,
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: streakColor.withValues(alpha: 0.5)),
@@ -1068,7 +1070,7 @@ class _StreakBadgeState extends State<_StreakBadge>
       child: Row(
         children: [
           Icon(Icons.local_fire_department,
-              size: 14, color: streakColor),
+              size: 15, color: streakColor),
           const SizedBox(width: 2),
           Expanded(
             child: ClipRect(
