@@ -809,7 +809,6 @@ class _HabitCell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final color = habit.colorValue;
     final streak = ref.watch(habitStreakProvider(habit.id));
     final todayDone = ref.watch(habitTodayStatusProvider(habit.id));
@@ -826,62 +825,65 @@ class _HabitCell extends ConsumerWidget {
         side: BorderSide(
             color: color.withValues(alpha: 0.2)),
       ),
-      color: colorScheme.surfaceContainerLow,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => context.push('/habits/${habit.id}'),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 25,
-                    height: 25,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Icon(_habitIcon(habit.icon ?? 'favorite'),
-                        color: color, size: 15),
+      color: color.withValues(alpha: 0.1),
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => context.push('/habits/${habit.id}'),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 25,
+                        height: 25,
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Icon(_habitIcon(habit.icon ?? 'favorite'),
+                            color: color, size: 15),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(habit.name,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(fontSize: 15),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(habit.name,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(fontSize: 15),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
-                  ),
-                  const SizedBox(width: 6),
-                  _StreakBadge(
-                      streak: streak,
-                      todayDone: todayDone),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Center(
-                child: _WeekSquares(
-                  completedDates: completedDates,
-                  color: color,
-                  now: now,
-                  habitId: habit.id,
-                  weekStart: weekStart,
                 ),
+                const Spacer(),
+                _StreakBadge(
+                    streak: streak,
+                    todayDone: todayDone),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Center(
+              child: _WeekSquares(
+                completedDates: completedDates,
+                color: color,
+                now: now,
+                habitId: habit.id,
+                weekStart: weekStart,
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Expanded(child: SizedBox()),
-                  _MarkButton(habitId: habit.id),
-                  const Expanded(child: SizedBox()),
-                ],
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Expanded(child: SizedBox()),
+                _MarkButton(habitId: habit.id),
+                const Expanded(child: SizedBox()),
+              ],
+            ),
+          ],
         ),
       ),
     );
