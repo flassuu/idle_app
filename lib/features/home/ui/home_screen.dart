@@ -844,7 +844,6 @@ class _RowModeHabit extends ConsumerWidget {
         onTap: () => context.push('/habits/${habit.id}'),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
           child: Row(
             children: [
               Container(
