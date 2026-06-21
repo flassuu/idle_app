@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/settings/app_clock.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../core/settings/settings_providers.dart';
+import '../../../core/settings/settings_service.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -45,7 +46,10 @@ class SettingsScreen extends ConsumerWidget {
                       ButtonSegment(value: ThemeMode.dark, label: Text('Dark'), icon: Icon(Icons.dark_mode, size: 16)),
                     ],
                     selected: {themeMode},
-                    onSelectionChanged: (v) => ref.read(themeModeProvider.notifier).state = v.first,
+                    onSelectionChanged: (v) {
+                      ref.read(themeModeProvider.notifier).state = v.first;
+                      SettingsService.setThemeMode(v.first);
+                    },
                   ),
                 ],
               ),
@@ -60,7 +64,10 @@ class SettingsScreen extends ConsumerWidget {
               title: const Text('Amoled mode'),
               subtitle: const Text('Pure black background in dark mode'),
               value: amoled,
-              onChanged: (v) => ref.read(amoledModeProvider.notifier).state = v,
+              onChanged: (v) {
+                ref.read(amoledModeProvider.notifier).state = v;
+                SettingsService.setAmoledMode(v);
+              },
             ),
           ),
           const SizedBox(height: 8),
@@ -111,7 +118,10 @@ class SettingsScreen extends ConsumerWidget {
                   trailing: locale == null || locale.languageCode == 'en'
                       ? Icon(Icons.check, color: colorScheme.primary)
                       : null,
-                  onTap: () => ref.read(localeProvider.notifier).state = const Locale('en'),
+                  onTap: () {
+                    ref.read(localeProvider.notifier).state = const Locale('en');
+                    SettingsService.setLocale(const Locale('en'));
+                  },
                 ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
                 ListTile(
@@ -120,7 +130,10 @@ class SettingsScreen extends ConsumerWidget {
                   trailing: locale?.languageCode == 'ru'
                       ? Icon(Icons.check, color: colorScheme.primary)
                       : null,
-                  onTap: () => ref.read(localeProvider.notifier).state = const Locale('ru'),
+                  onTap: () {
+                    ref.read(localeProvider.notifier).state = const Locale('ru');
+                    SettingsService.setLocale(const Locale('ru'));
+                  },
                 ),
               ],
             ),
@@ -147,8 +160,10 @@ class SettingsScreen extends ConsumerWidget {
                       ButtonSegment(value: WeekStart.sunday, label: Text('Sunday')),
                     ],
                     selected: {ref.watch(weekStartProvider)},
-                    onSelectionChanged: (v) =>
-                        ref.read(weekStartProvider.notifier).state = v.first,
+                    onSelectionChanged: (v) {
+                      ref.read(weekStartProvider.notifier).state = v.first;
+                      SettingsService.setWeekStart(v.first);
+                    },
                   ),
                 ],
               ),
@@ -167,7 +182,10 @@ class SettingsScreen extends ConsumerWidget {
               title: const Text('Developer mode'),
               subtitle: const Text('Enable debug tools and overrides'),
               value: devMode,
-              onChanged: (v) => ref.read(developerModeProvider.notifier).state = v,
+              onChanged: (v) {
+                ref.read(developerModeProvider.notifier).state = v;
+                SettingsService.setDeveloperMode(v);
+              },
             ),
           ),
           if (devMode) ...[
@@ -194,6 +212,7 @@ class SettingsScreen extends ConsumerWidget {
                               );
                               if (date != null) {
                                 ref.read(customDateProvider.notifier).state = date;
+                                SettingsService.setCustomDate(date);
                               }
                             },
                             icon: const Icon(Icons.calendar_today, size: 18),
@@ -206,8 +225,10 @@ class SettingsScreen extends ConsumerWidget {
                           const SizedBox(width: 8),
                           IconButton(
                             icon: const Icon(Icons.clear),
-                            onPressed: () =>
-                                ref.read(customDateProvider.notifier).state = null,
+                            onPressed: () {
+                              ref.read(customDateProvider.notifier).state = null;
+                              SettingsService.setCustomDate(null);
+                            },
                           ),
                         ],
                       ],
@@ -228,12 +249,12 @@ class SettingsScreen extends ConsumerWidget {
             child: ListTile(
               leading: Icon(Icons.info_outline, color: colorScheme.primary),
               title: const Text('IDLE'),
-              subtitle: const Text('Version 0.3.0'),
+              subtitle: const Text('Version 0.4.0'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => showAboutDialog(
                 context: context,
                 applicationName: 'IDLE',
-                applicationVersion: '0.3.0',
+                applicationVersion: '0.4.0',
                 applicationLegalese: '© 2026 IDLE Team',
               ),
             ),
