@@ -1093,8 +1093,6 @@ class _StreakBadge extends StatefulWidget {
 class _StreakBadgeState extends State<_StreakBadge>
     with SingleTickerProviderStateMixin {
   late AnimationController _anim;
-  double _textWidth = 0;
-  double _twoDigitWidth = 0;
   bool _overflow = false;
 
   @override
@@ -1104,41 +1102,21 @@ class _StreakBadgeState extends State<_StreakBadge>
       vsync: this,
       duration: const Duration(milliseconds: 3000),
     );
-    _measure();
+    _overflow = '${widget.streak}'.length > 2;
+    if (_overflow) _anim.repeat(reverse: true);
   }
 
   @override
   void didUpdateWidget(_StreakBadge old) {
     super.didUpdateWidget(old);
-    if (old.streak != widget.streak) _measure();
-  }
-
-  void _measure() {
-    final fontSize = 12 * widget.scale;
-    final style =
-        TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600);
-
-    final tp = TextPainter(
-      text: TextSpan(text: '${widget.streak}', style: style),
-      maxLines: 1,
-      textDirection: TextDirection.ltr,
-    )..layout();
-    _textWidth = tp.width;
-
-    final twoTp = TextPainter(
-      text: TextSpan(text: '99', style: style),
-      maxLines: 1,
-      textDirection: TextDirection.ltr,
-    )..layout();
-    _twoDigitWidth = twoTp.width;
-
-    _overflow = _textWidth > _twoDigitWidth;
-
-    if (_overflow) {
-      _anim.repeat(reverse: true);
-    } else {
-      _anim.stop();
-      _anim.value = 0;
+    if (old.streak != widget.streak || old.scale != widget.scale) {
+      _overflow = '${widget.streak}'.length > 2;
+      if (_overflow) {
+        _anim.repeat(reverse: true);
+      } else {
+        _anim.stop();
+        _anim.value = 0;
+      }
     }
   }
 
@@ -1162,8 +1140,12 @@ class _StreakBadgeState extends State<_StreakBadge>
       color: streakColor,
     );
 
+    final textStr = '${widget.streak}';
+    final digits = textStr.length;
+
     return Container(
-      width: _twoDigitWidth + 14 * widget.scale + 2 + 12,
+      constraints: BoxConstraints(
+          minWidth: 30 * widget.scale + 14),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6),
@@ -1175,19 +1157,16 @@ class _StreakBadgeState extends State<_StreakBadge>
           Icon(Icons.local_fire_department,
               size: 14 * widget.scale, color: streakColor),
           const SizedBox(width: 2),
-          ClipRect(
-            child: SizedBox(
-              width: _twoDigitWidth,
-              child: _overflow
+          Flexible(
+            child: ClipRect(
+              child: digits > 2
                   ? _AutoScrollText(
-                      text: '${widget.streak}',
+                      text: textStr,
                       style: textStyle,
-                      width: _twoDigitWidth,
                       anim: _anim,
-                      textWidth: _textWidth,
                     )
                   : Text(
-                      '${widget.streak}',
+                      textStr,
                       style: textStyle,
                       textAlign: TextAlign.right,
                     ),
@@ -1199,28 +1178,52 @@ class _StreakBadgeState extends State<_StreakBadge>
   }
 }
 
-class _AutoScrollText extends StatelessWidget {
+class _AutoScrollText extends StatefulWidget {
   final String text;
   final TextStyle style;
-  final double width;
   final Animation<double> anim;
-  final double textWidth;
 
   const _AutoScrollText({
     required this.text,
     required this.style,
-    required this.width,
     required this.anim,
-    required this.textWidth,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final scroll = textWidth - width + 8;
+  State<_AutoScrollText> createState() => _AutoScrollTextState();
+}
 
-    return Transform.translate(
-      offset: Offset(-anim.value * scroll, 0),
-      child: Text(text, style: style),
+class _AutoScrollTextState extends State<_AutoScrollText> {
+  final _key = GlobalKey();
+  double _textWidth = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+  }
+
+  @override
+  void didUpdateWidget(_AutoScrollText old) {
+    super.didUpdateWidget(old);
+    if (old.text != widget.text) WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+  }
+
+  void _measure() {
+    final renderBox = _key.currentContext?.findRenderObject() as RenderBox?;
+    if (renderBox != null) _textWidth = renderBox.size.width;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scroll = (_textWidth - constraints.maxWidth + 8).clamp(0.0, double.infinity);
+        return Transform.translate(
+          offset: Offset(-widget.anim.value * scroll, 0),
+          child: Text(widget.text, style: widget.style, key: _key),
+        );
+      },
     );
   }
 }
