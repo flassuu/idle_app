@@ -842,45 +842,50 @@ class _RowModeHabit extends ConsumerWidget {
       padding: EdgeInsets.only(bottom: 6 * scale),
       child: GestureDetector(
         onTap: () => context.push('/habits/${habit.id}'),
-        child: Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6 * scale,
-          runSpacing: 4 * scale,
-          children: [
-            Container(
-              width: 28 * scale,
-              height: 28 * scale,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(6),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
+            children: [
+              Container(
+                width: 28 * scale,
+                height: 28 * scale,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Icon(_habitIcon(habit.icon ?? 'favorite'),
+                    color: color, size: 16 * scale),
               ),
-              child: Icon(_habitIcon(habit.icon ?? 'favorite'),
-                  color: color, size: 16 * scale),
-            ),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 150 * scale),
-              child: Text(habit.name,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodyMedium
-                      ?.copyWith(fontSize: 15 * scale),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis),
-            ),
-            _StreakBadge(
-                streak: streak,
-                todayDone: todayDone,
-                scale: scale),
-            _WeekSquares(
-              completedDates: completedDates,
-              color: color,
-              now: now,
-              habitId: habit.id,
-              scale: scale,
-              weekStart: weekStart,
-            ),
-            _MarkButton(habitId: habit.id, scale: scale),
-          ],
+              SizedBox(width: 8 * scale),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: 150 * scale),
+                child: Text(habit.name,
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
+                        ?.copyWith(fontSize: 15 * scale),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+              ),
+              SizedBox(width: 6 * scale),
+              _StreakBadge(
+                  streak: streak,
+                  todayDone: todayDone,
+                  scale: scale),
+              SizedBox(width: 6 * scale),
+              _WeekSquares(
+                completedDates: completedDates,
+                color: color,
+                now: now,
+                habitId: habit.id,
+                scale: scale,
+                weekStart: weekStart,
+              ),
+              SizedBox(width: 6 * scale),
+              _MarkButton(habitId: habit.id, scale: scale),
+            ],
+          ),
         ),
       ),
     );
