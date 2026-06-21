@@ -842,10 +842,7 @@ class _RowModeHabit extends ConsumerWidget {
       padding: EdgeInsets.only(bottom: 6 * scale),
       child: GestureDetector(
         onTap: () => context.push('/habits/${habit.id}'),
-        child: Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6 * scale,
-          runSpacing: 4 * scale,
+        child: Row(
           children: [
             Container(
               width: 28 * scale,
@@ -857,8 +854,8 @@ class _RowModeHabit extends ConsumerWidget {
               child: Icon(_habitIcon(habit.icon ?? 'favorite'),
                   color: color, size: 16 * scale),
             ),
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: 160 * scale),
+            SizedBox(width: 8 * scale),
+            Expanded(
               child: Text(habit.name,
                   style: Theme.of(context)
                       .textTheme
@@ -867,10 +864,12 @@ class _RowModeHabit extends ConsumerWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis),
             ),
+            SizedBox(width: 4),
             _StreakBadge(
                 streak: streak,
                 todayDone: todayDone,
                 scale: scale),
+            SizedBox(width: 4),
             _WeekSquares(
               completedDates: completedDates,
               color: color,
@@ -879,6 +878,7 @@ class _RowModeHabit extends ConsumerWidget {
               scale: scale,
               weekStart: weekStart,
             ),
+            SizedBox(width: 6 * scale),
             _MarkButton(habitId: habit.id, scale: scale),
           ],
         ),
@@ -1126,11 +1126,11 @@ class _StreakBadgeState extends State<_StreakBadge>
     _textWidth = tp.width;
 
     final twoTp = TextPainter(
-      text: const TextSpan(text: '99', style: TextStyle(fontWeight: FontWeight.w600)),
+      text: TextSpan(text: '99', style: style),
       maxLines: 1,
       textDirection: TextDirection.ltr,
     )..layout();
-    _twoDigitWidth = twoTp.width * widget.scale;
+    _twoDigitWidth = twoTp.width;
 
     _overflow = _textWidth > _twoDigitWidth;
 
@@ -1184,6 +1184,7 @@ class _StreakBadgeState extends State<_StreakBadge>
                       style: textStyle,
                       width: _twoDigitWidth,
                       anim: _anim,
+                      textWidth: _textWidth,
                     )
                   : Text(
                       '${widget.streak}',
@@ -1203,23 +1204,19 @@ class _AutoScrollText extends StatelessWidget {
   final TextStyle style;
   final double width;
   final Animation<double> anim;
+  final double textWidth;
 
   const _AutoScrollText({
     required this.text,
     required this.style,
     required this.width,
     required this.anim,
+    required this.textWidth,
   });
 
   @override
   Widget build(BuildContext context) {
-    final tp = TextPainter(
-      text: TextSpan(text: text, style: style),
-      maxLines: 1,
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final textW = tp.width;
-    final scroll = textW - width + 8;
+    final scroll = textWidth - width + 8;
 
     return Transform.translate(
       offset: Offset(-anim.value * scroll, 0),
