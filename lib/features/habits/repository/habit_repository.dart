@@ -90,12 +90,20 @@ class HabitRepository {
         .map((l) => DateTime(l.date.year, l.date.month, l.date.day))
         .toSet();
 
-    var streak = 0;
     var checkDate = todayDate;
+    var streak = 0;
 
-    while (logDates.contains(checkDate)) {
-      streak++;
-      checkDate = checkDate.subtract(const Duration(days: 1));
+    if (logDates.contains(todayDate)) {
+      while (logDates.contains(checkDate)) {
+        streak++;
+        checkDate = checkDate.subtract(const Duration(days: 1));
+      }
+    } else {
+      checkDate = todayDate.subtract(const Duration(days: 1));
+      while (logDates.contains(checkDate)) {
+        streak++;
+        checkDate = checkDate.subtract(const Duration(days: 1));
+      }
     }
 
     return streak;

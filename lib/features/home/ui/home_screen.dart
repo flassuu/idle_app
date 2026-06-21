@@ -221,7 +221,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final configs = ref.read(tileConfigProvider);
     final config = configs[section] ?? const TileConfig();
     int? selectedColor = config.color;
-    double? selectedHeight = config.height;
+    bool isAuto = config.height == null;
+    double heightValue = config.height ?? 300;
 
     showModalBottomSheet(
       context: context,
@@ -310,18 +311,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   children: [
                     GestureDetector(
                       onTap: () => setSheetState(
-                          () => selectedHeight = null),
+                          () => isAuto = true),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: selectedHeight == null
+                          color: isAuto
                               ? colorScheme.primaryContainer
                               : null,
                           borderRadius:
                               BorderRadius.circular(8),
                           border: Border.all(
-                            color: selectedHeight == null
+                            color: isAuto
                                 ? colorScheme.primary
                                 : colorScheme.outline,
                           ),
@@ -329,7 +330,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: Text('Auto',
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
-                              color: selectedHeight == null
+                              color: isAuto
                                   ? colorScheme
                                       .onPrimaryContainer
                                   : colorScheme
@@ -340,23 +341,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Slider(
-                        value: selectedHeight?.toDouble() ?? 50,
+                        value: heightValue,
                         min: 50,
                         max: 600,
                         divisions: 11,
-                        label: selectedHeight != null
-                            ? '${selectedHeight!.round()} px'
-                            : 'Auto',
+                        label: '${heightValue.round()} px',
                         onChanged: (v) => setSheetState(
-                            () => selectedHeight = v),
+                            () { isAuto = false; heightValue = v; }),
                       ),
                     ),
                     SizedBox(
                       width: 48,
                       child: Text(
-                        selectedHeight != null
-                            ? '${selectedHeight!.round()}'
-                            : 'Auto',
+                        isAuto ? 'Auto' : '${heightValue.round()}',
                         style: Theme.of(context)
                             .textTheme
                             .bodySmall,
@@ -373,7 +370,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ref.read(tileConfigProvider.notifier);
                       notifier.setColor(section, selectedColor);
                       notifier.setHeight(
-                          section, selectedHeight);
+                          section, isAuto ? null : heightValue);
                       Navigator.pop(ctx);
                     },
                     child: const Text('Save'),
@@ -1005,6 +1002,14 @@ class _MarkButton extends ConsumerWidget {
 
 // ── Streak Badge ──
 
+Color _streakColor(int streak, bool todayDone) {
+  if (!todayDone || streak == 0) return Colors.grey;
+  if (streak <= 9) return Colors.amber;
+  if (streak <= 29) return Colors.orange;
+  if (streak <= 89) return Colors.deepOrange;
+  return Colors.purple;
+}
+
 class _StreakBadge extends StatefulWidget {
   final int streak;
   final bool todayDone;
@@ -1022,10 +1027,12 @@ class _StreakBadgeState extends State<_StreakBadge>
     with SingleTickerProviderStateMixin {
   late AnimationController _anim;
   bool _overflow = false;
+  int _prevStreak = 0;
 
   @override
   void initState() {
     super.initState();
+    _prevStreak = widget.streak;
     _anim = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 3000),
@@ -1038,6 +1045,7 @@ class _StreakBadgeState extends State<_StreakBadge>
   void didUpdateWidget(_StreakBadge old) {
     super.didUpdateWidget(old);
     if (old.streak != widget.streak) {
+      _prevStreak = old.streak;
       _overflow = '${widget.streak}'.length > 2;
       if (_overflow) {
         _anim.repeat(reverse: true);
@@ -1056,48 +1064,68 @@ class _StreakBadgeState extends State<_StreakBadge>
 
   @override
   Widget build(BuildContext context) {
-    final streakActive = widget.todayDone && widget.streak > 0;
-    final streakColor = streakActive
-        ? (widget.streak >= 7 ? Colors.deepOrange : Colors.orange)
-        : Colors.grey;
-
-    const fontSize = 13.0;
-    final textStyle = TextStyle(
-      fontSize: fontSize,
-      fontWeight: FontWeight.w600,
-      color: streakColor,
-    );
-
+    final streakColor = _streakColor(widget.streak, widget.todayDone);
     final textStr = '${widget.streak}';
     final digits = textStr.length;
 
-    return Container(
-      width: 60,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 400),
+      curve: Curves.easeInOut,
+      width: digits > 2 ? 62 : 52,
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: streakColor.withValues(alpha: 0.5)),
       ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.local_fire_department,
-              size: 15, color: streakColor),
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.easeInOut,
+            child: Icon(Icons.local_fire_department,
+                size: 15, color: streakColor),
+          ),
           const SizedBox(width: 2),
-          Expanded(
-            child: ClipRect(
-              child: digits > 2
-                  ? _AutoScrollText(
-                      text: textStr,
-                      style: textStyle,
-                      anim: _anim,
-                    )
-                  : Text(
+          ClipRect(
+            child: digits > 2
+                ? _AutoScrollText(
+                    text: textStr,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: streakColor,
+                    ),
+                    anim: _anim,
+                  )
+                : AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 300),
+                    transitionBuilder: (child, anim) {
+                      final fromAbove =
+                          widget.streak > _prevStreak;
+                      return SlideTransition(
+                        position: Tween<Offset>(
+                          begin: Offset(
+                              0, fromAbove ? -1.0 : 1.0),
+                          end: Offset.zero,
+                        ).animate(CurvedAnimation(
+                            parent: anim,
+                            curve: Curves.easeOutBack)),
+                        child: child,
+                      );
+                    },
+                    child: Text(
                       textStr,
-                      style: textStyle,
+                      key: ValueKey(widget.streak),
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: streakColor,
+                      ),
                       textAlign: TextAlign.right,
                       maxLines: 1,
                     ),
-            ),
+                  ),
           ),
         ],
       ),
