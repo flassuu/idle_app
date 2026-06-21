@@ -44,7 +44,7 @@ class FontSettings {
 
 enum DashboardSection {
   tasks('checklist', Icons.checklist),
-  habits('self_improvement', Icons.self_improvement),
+  habits('habits', Icons.repeat),
   pomodoro('pomodoro', Icons.timer_outlined),
   badHabits('bad_habits', Icons.block),
   statistics('statistics', Icons.bar_chart);
@@ -55,3 +55,39 @@ enum DashboardSection {
 }
 
 enum WeekStart { monday, sunday }
+
+enum HabitViewMode { row, tile }
+
+class TileConfig {
+  final int? color;
+  final double height;
+  final bool autoHeight;
+  final double scale;
+  final HabitViewMode habitViewMode;
+
+  const TileConfig({
+    this.color,
+    this.height = 400,
+    this.autoHeight = true,
+    this.scale = 1.0,
+    this.habitViewMode = HabitViewMode.row,
+  });
+
+  Map<String, dynamic> toJson() => {
+        if (color != null) 'color': color,
+        'height': height,
+        'autoHeight': autoHeight,
+        'scale': scale,
+        'habitViewMode': habitViewMode.index,
+      };
+
+  factory TileConfig.fromJson(Map<String, dynamic> json) => TileConfig(
+        color: json['color'] as int?,
+        height: (json['height'] as num?)?.toDouble() ?? 400,
+        autoHeight: (json['autoHeight'] as bool?) ?? true,
+        scale: (json['scale'] as num?)?.toDouble() ?? 1.0,
+        habitViewMode: json['habitViewMode'] != null
+            ? HabitViewMode.values[json['habitViewMode'] as int]
+            : HabitViewMode.row,
+      );
+}

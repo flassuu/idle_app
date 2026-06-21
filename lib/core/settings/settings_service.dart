@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -82,5 +84,22 @@ class SettingsService {
       List<DashboardSection> sections) async {
     await _prefs.setStringList(
         'dashboardSections', sections.map((s) => s.id).toList());
+  }
+
+  static Map<DashboardSection, TileConfig> getTileConfigs() {
+    final json = _prefs.getString('tileConfigs');
+    if (json == null) return {};
+    final Map<String, dynamic> decoded = jsonDecode(json);
+    return decoded.map((key, value) {
+      final section =
+          DashboardSection.values.firstWhere((s) => s.id == key);
+      return MapEntry(section, TileConfig.fromJson(value));
+    });
+  }
+
+  static Future<void> setTileConfigs(
+      Map<DashboardSection, TileConfig> configs) async {
+    final map = configs.map((key, value) => MapEntry(key.id, value.toJson()));
+    await _prefs.setString('tileConfigs', jsonEncode(map));
   }
 }

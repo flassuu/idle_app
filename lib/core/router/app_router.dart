@@ -6,7 +6,7 @@ import '../../features/todo/ui/todo_detail_screen.dart';
 import '../../features/todo/ui/category_manager_screen.dart';
 import '../../features/habits/ui/habit_list_screen.dart';
 import '../../features/habits/ui/habit_detail_screen.dart';
-import '../../features/dashboard/ui/dashboard_screen.dart';
+import '../../features/home/ui/home_screen.dart';
 import '../../features/settings/ui/settings_screen.dart';
 
 final GlobalKey<NavigatorState> _rootNavigator = GlobalKey<NavigatorState>();
@@ -40,7 +40,7 @@ final appRouterProvider = GoRouter(
           routes: [
             GoRoute(
               path: '/',
-              builder: (_, _) => const DashboardScreen(),
+              builder: (_, _) => const HomeScreen(),
             ),
           ],
         ),
