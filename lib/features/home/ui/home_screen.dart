@@ -842,7 +842,10 @@ class _RowModeHabit extends ConsumerWidget {
       padding: EdgeInsets.only(bottom: 6 * scale),
       child: GestureDetector(
         onTap: () => context.push('/habits/${habit.id}'),
-        child: Row(
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6 * scale,
+          runSpacing: 4 * scale,
           children: [
             Container(
               width: 28 * scale,
@@ -854,8 +857,8 @@ class _RowModeHabit extends ConsumerWidget {
               child: Icon(_habitIcon(habit.icon ?? 'favorite'),
                   color: color, size: 16 * scale),
             ),
-            SizedBox(width: 8 * scale),
-            Expanded(
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 150 * scale),
               child: Text(habit.name,
                   style: Theme.of(context)
                       .textTheme
@@ -864,12 +867,10 @@ class _RowModeHabit extends ConsumerWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis),
             ),
-            SizedBox(width: 4),
             _StreakBadge(
                 streak: streak,
                 todayDone: todayDone,
                 scale: scale),
-            SizedBox(width: 4),
             _WeekSquares(
               completedDates: completedDates,
               color: color,
@@ -878,7 +879,6 @@ class _RowModeHabit extends ConsumerWidget {
               scale: scale,
               weekStart: weekStart,
             ),
-            SizedBox(width: 6 * scale),
             _MarkButton(habitId: habit.id, scale: scale),
           ],
         ),
@@ -1144,20 +1144,18 @@ class _StreakBadgeState extends State<_StreakBadge>
     final digits = textStr.length;
 
     return Container(
-      constraints: BoxConstraints(
-          minWidth: 30 * widget.scale + 14),
+      width: 30 * widget.scale + 14,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: streakColor.withValues(alpha: 0.5)),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.local_fire_department,
               size: 14 * widget.scale, color: streakColor),
           const SizedBox(width: 2),
-          Flexible(
+          Expanded(
             child: ClipRect(
               child: digits > 2
                   ? _AutoScrollText(
