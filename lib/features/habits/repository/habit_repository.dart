@@ -63,6 +63,23 @@ class HabitRepository {
     }
   }
 
+  Future<void> toggleDate(String habitId, DateTime date) async {
+    final normalized = DateTime(date.year, date.month, date.day);
+    final existing = await _db.findLogByDate(habitId, normalized);
+    if (existing != null) {
+      await _db.deleteHabitLog(existing.id);
+    } else {
+      final now = DateTime.now();
+      final log = HabitLog(
+        id: _uuid.v4(),
+        habitId: habitId,
+        date: normalized,
+        completedAt: now,
+      );
+      await _db.insertHabitLog(log);
+    }
+  }
+
   static int calculateStreak(List<HabitLog> logs, {DateTime? now}) {
     if (logs.isEmpty) return 0;
 

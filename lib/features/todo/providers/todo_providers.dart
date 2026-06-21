@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/app_providers.dart';
+import '../../../core/settings/app_clock.dart';
 import '../models/task.dart';
 import '../models/category.dart';
 import '../repository/task_repository.dart';
@@ -16,7 +17,7 @@ final taskListProvider = StreamProvider<List<Task>>((ref) {
 });
 
 final todayTasksProvider = StreamProvider<List<Task>>((ref) {
-  final now = DateTime.now();
+  final now = ref.watch(appClockNowProvider);
   final today = DateTime(now.year, now.month, now.day);
   return ref.watch(taskRepositoryProvider).watchByDate(today);
 });

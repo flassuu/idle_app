@@ -4,25 +4,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/settings/app_clock.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../core/settings/settings_providers.dart';
 import '../../habits/models/habit.dart';
 import '../../habits/providers/habit_providers.dart';
 import '../../habits/repository/habit_repository.dart';
-import '../../habits/widgets/habit_sparkline.dart';
+import '../../habits/widgets/week_row.dart';
 import '../../todo/models/task.dart';
 import '../../todo/providers/todo_providers.dart';
 
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  bool _editMode = false;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final sections = ref.watch(dashboardSectionsProvider);
+    final now = ref.watch(appClockNowProvider);
 
-    final now = DateTime.now();
     final hour = now.hour;
     final greeting = switch (hour) {
       < 12 => l10n.greetingMorning,
@@ -31,11 +39,12 @@ class DashboardScreen extends ConsumerWidget {
     };
 
     const dayNames = [
-      'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'
+      'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
+      'Sunday'
     ];
     const monthNames = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
+      'January', 'February', 'March', 'April', 'May', 'June', 'July',
+      'August', 'September', 'October', 'November', 'December'
     ];
     final dateStr =
         '${dayNames[now.weekday - 1]}, ${monthNames[now.month - 1]} ${now.day}';
@@ -45,18 +54,12 @@ class DashboardScreen extends ConsumerWidget {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              greeting,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-            ),
-            Text(
-              dateStr,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-            ),
+            Text(greeting,
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold)),
+            Text(dateStr,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colorScheme.onSurfaceVariant)),
           ],
         ),
         actions: [
@@ -67,59 +70,93 @@ class DashboardScreen extends ConsumerWidget {
         ],
       ),
       body: sections.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.widgets_outlined,
-                      size: 64, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3)),
-                  const SizedBox(height: 12),
-                  Text('No widgets',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant)),
-                  const SizedBox(height: 8),
-                  Text('Tap + to add widgets',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6))),
-                ],
-              ),
-            )
-          : ReorderableListView.builder(
-              padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 80),
-              itemCount: sections.length + 1,
-              onReorderItem: (oldIndex, newIndex) {
-                ref.read(dashboardSectionsProvider.notifier).reorder(oldIndex, newIndex);
-              },
-              buildDefaultDragHandles: false,
-              proxyDecorator: (child, _, _) => Material(
-                elevation: 4,
-                borderRadius: BorderRadius.circular(12),
-                child: child,
-              ),
-              itemBuilder: (_, index) {
-                if (index == sections.length) {
-                  return _AddWidgetButton(key: const ValueKey('__add__'), ref: ref);
-                }
-
-                final section = sections[index];
-                return _DashboardSectionWrapper(
-                  key: ValueKey(section),
-                  section: section,
-                  ref: ref,
-                );
-              },
+          ? _emptyState(colorScheme)
+          : Stack(
+              children: [
+                ReorderableListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+                  itemCount: sections.length,
+                  onReorderItem: (oldIndex, newIndex) {
+                    ref
+                        .read(dashboardSectionsProvider.notifier)
+                        .reorder(oldIndex, newIndex);
+                  },
+                  buildDefaultDragHandles: false,
+                  proxyDecorator: (child, _, _) => Transform(
+                    transform: Matrix4.diagonal3Values(1.05, 1.05, 1.0)
+                      ..rotateZ(0.02),
+                    child: Material(
+                      elevation: 12,
+                      borderRadius: BorderRadius.circular(12),
+                      child: child,
+                    ),
+                  ),
+                  itemBuilder: (_, index) {
+                    final section = sections[index];
+                    return _DashboardSectionWrapper(
+                      key: ValueKey(section),
+                      section: section,
+                      now: now,
+                      editMode: _editMode,
+                      onLongPress: () {
+                        HapticFeedback.mediumImpact();
+                        setState(() => _editMode = !_editMode);
+                      },
+                      onDelete: () => ref
+                          .read(dashboardSectionsProvider.notifier)
+                          .remove(section),
+                      ref: ref,
+                    );
+                  },
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 16,
+                  child: _AddWidgetButton(ref: ref),
+                ),
+              ],
             ),
+    );
+  }
+
+  Widget _emptyState(ColorScheme colorScheme) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.widgets_outlined,
+              size: 64,
+              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3)),
+          const SizedBox(height: 12),
+          Text('No widgets',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: colorScheme.onSurfaceVariant)),
+          const SizedBox(height: 8),
+          Text('Tap + to add widgets',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6))),
+        ],
+      ),
     );
   }
 }
 
 class _DashboardSectionWrapper extends StatelessWidget {
   final DashboardSection section;
+  final DateTime now;
+  final bool editMode;
+  final VoidCallback onLongPress;
+  final VoidCallback onDelete;
   final WidgetRef ref;
 
   const _DashboardSectionWrapper({
     super.key,
     required this.section,
+    required this.now,
+    required this.editMode,
+    required this.onLongPress,
+    required this.onDelete,
     required this.ref,
   });
 
@@ -130,42 +167,43 @@ class _DashboardSectionWrapper extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Card(
-        child: Column(
-          children: [
-            // Drag handle + title + delete
-            Padding(
-              padding: const EdgeInsets.only(left: 4, right: 4, top: 4),
-              child: Row(
-                children: [
-                  ReorderableDragStartListener(
-                    index: ref.read(dashboardSectionsProvider).indexOf(section),
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Icon(Icons.drag_handle, color: colorScheme.onSurfaceVariant),
-                    ),
+        child: GestureDetector(
+          onLongPress: onLongPress,
+          child: Column(
+            children: [
+              if (editMode)
+                Padding(
+                  padding: const EdgeInsets.only(left: 4, right: 4, top: 4),
+                  child: Row(
+                    children: [
+                      ReorderableDragStartListener(
+                        index: ref.read(dashboardSectionsProvider).indexOf(section),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Icon(Icons.drag_handle,
+                              color: colorScheme.onSurfaceVariant),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(section.icon, size: 18, color: colorScheme.primary),
+                      const SizedBox(width: 8),
+                      Text(_sectionTitle(section),
+                          style: Theme.of(context).textTheme.titleSmall),
+                      const Spacer(),
+                      IconButton(
+                        icon: Icon(Icons.close, size: 18,
+                            color: colorScheme.onSurfaceVariant),
+                        onPressed: onDelete,
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: 4),
-                  Icon(section.icon, size: 18, color: colorScheme.primary),
-                  const SizedBox(width: 8),
-                  Text(_sectionTitle(section),
-                      style: Theme.of(context).textTheme.titleSmall),
-                  const Spacer(),
-                  IconButton(
-                    icon: Icon(Icons.close, size: 18, color: colorScheme.onSurfaceVariant),
-                    onPressed: () {
-                      HapticFeedback.mediumImpact();
-                      ref.read(dashboardSectionsProvider.notifier).remove(section);
-                    },
-                  ),
-                ],
+                ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(12, editMode ? 0 : 12, 12, 12),
+                child: _buildContent(context),
               ),
-            ),
-            // Content
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: _buildContent(context),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -175,15 +213,13 @@ class _DashboardSectionWrapper extends StatelessWidget {
     return switch (s) {
       DashboardSection.tasks => 'Tasks',
       DashboardSection.habits => 'Habits',
-      DashboardSection.settings => 'Settings',
     };
   }
 
   Widget _buildContent(BuildContext context) {
     return switch (section) {
-      DashboardSection.tasks => _TodayTasksSection(ref: ref),
-      DashboardSection.habits => _HabitsSection(ref: ref),
-      DashboardSection.settings => _SettingsSectionCard(),
+      DashboardSection.tasks => _TodayTasksSection(ref: ref, now: now),
+      DashboardSection.habits => _HabitsSection(ref: ref, now: now),
     };
   }
 }
@@ -191,7 +227,7 @@ class _DashboardSectionWrapper extends StatelessWidget {
 class _AddWidgetButton extends StatelessWidget {
   final WidgetRef ref;
 
-  const _AddWidgetButton({super.key, required this.ref});
+  const _AddWidgetButton({required this.ref});
 
   @override
   Widget build(BuildContext context) {
@@ -199,18 +235,15 @@ class _AddWidgetButton extends StatelessWidget {
     if (available.isEmpty) return const SizedBox.shrink();
 
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: OutlinedButton.icon(
-          onPressed: () => _showAddSheet(context, ref),
-          icon: const Icon(Icons.add, size: 18),
-          label: const Text('Add widget'),
-        ),
+      child: OutlinedButton.icon(
+        onPressed: () => _showAddSheet(context),
+        icon: const Icon(Icons.add, size: 18),
+        label: const Text('Add widget'),
       ),
     );
   }
 
-  void _showAddSheet(BuildContext context, WidgetRef ref) {
+  void _showAddSheet(BuildContext context) {
     final available = ref.read(dashboardSectionsProvider.notifier).available;
     showModalBottomSheet(
       context: context,
@@ -242,7 +275,6 @@ class _AddWidgetButton extends StatelessWidget {
     return switch (s) {
       DashboardSection.tasks => 'Tasks',
       DashboardSection.habits => 'Habits',
-      DashboardSection.settings => 'Settings',
     };
   }
 }
@@ -251,8 +283,9 @@ class _AddWidgetButton extends StatelessWidget {
 
 class _TodayTasksSection extends ConsumerWidget {
   final WidgetRef ref;
+  final DateTime now;
 
-  const _TodayTasksSection({required this.ref});
+  const _TodayTasksSection({required this.ref, required this.now});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -265,8 +298,7 @@ class _TodayTasksSection extends ConsumerWidget {
       children: [
         tasksAsync.when(
           data: (tasks) {
-            final today = DateTime.now();
-            final todayStart = DateTime(today.year, today.month, today.day);
+            final todayStart = DateTime(now.year, now.month, now.day);
             final todayEnd = todayStart.add(const Duration(days: 1));
 
             final todayTasks = tasks.where((t) {
@@ -337,7 +369,8 @@ class _DashboardTaskTile extends ConsumerWidget {
             child: Text(
               task.title,
               style: TextStyle(
-                decoration: task.isCompleted ? TextDecoration.lineThrough : null,
+                decoration:
+                    task.isCompleted ? TextDecoration.lineThrough : null,
                 color: task.isCompleted
                     ? colorScheme.onSurfaceVariant
                     : colorScheme.onSurface,
@@ -354,8 +387,9 @@ class _DashboardTaskTile extends ConsumerWidget {
 
 class _HabitsSection extends ConsumerWidget {
   final WidgetRef ref;
+  final DateTime now;
 
-  const _HabitsSection({required this.ref});
+  const _HabitsSection({required this.ref, required this.now});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -375,20 +409,10 @@ class _HabitsSection extends ConsumerWidget {
               );
             }
 
-            return GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 8,
-                mainAxisSpacing: 8,
-                childAspectRatio: 1.1,
-              ),
-              itemCount: habits.length,
-              itemBuilder: (_, index) {
-                final habit = habits[index];
-                return _DashboardHabitCard(habit: habit, ref: ref);
-              },
+            return Column(
+              children: habits
+                  .map((h) => _DashboardHabitTile(habit: h, now: now, ref: ref))
+                  .toList(),
             );
           },
           error: (e, _) => Text('Error: $e'),
@@ -399,12 +423,14 @@ class _HabitsSection extends ConsumerWidget {
   }
 }
 
-class _DashboardHabitCard extends ConsumerWidget {
+class _DashboardHabitTile extends ConsumerWidget {
   final Habit habit;
+  final DateTime now;
   final WidgetRef ref;
 
-  const _DashboardHabitCard({
+  const _DashboardHabitTile({
     required this.habit,
+    required this.now,
     required this.ref,
   });
 
@@ -415,16 +441,15 @@ class _DashboardHabitCard extends ConsumerWidget {
     final streak = ref.watch(habitStreakProvider(habit.id));
     final isCompleted = ref.watch(habitTodayStatusProvider(habit.id));
     final logs = ref.watch(habitLogsProvider(habit.id)).valueOrNull ?? [];
+    final completedDates = HabitRepository.completedDates(logs);
 
-    return Card(
-      color: colorScheme.surfaceContainerLow,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => context.push('/habits/${habit.id}'),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Card(
+        color: colorScheme.surfaceContainerLow,
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
@@ -438,20 +463,26 @@ class _DashboardHabitCard extends ConsumerWidget {
                     child: Icon(_iconData(habit.icon ?? 'favorite'),
                         color: color, size: 16),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(habit.name,
+                        style: Theme.of(context).textTheme.labelMedium,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                  ),
                   if (streak > 0)
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.local_fire_department,
-                            size: 12,
+                            size: 14,
                             color: streak >= 7
                                 ? Colors.deepOrange
                                 : Colors.orange),
-                        const SizedBox(width: 1),
+                        const SizedBox(width: 2),
                         Text('$streak',
                             style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: streak >= 7
                                     ? Colors.deepOrange
@@ -460,21 +491,16 @@ class _DashboardHabitCard extends ConsumerWidget {
                     ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(habit.name,
-                  style: Theme.of(context).textTheme.labelMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis),
-              const Spacer(),
-              HabitSparkline(
-                completedDates: HabitRepository.completedDates(logs),
+              const SizedBox(height: 8),
+              WeekRow(
+                completedDates: completedDates,
                 color: color,
-                days: 14,
+                now: now,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
-                height: 28,
+                height: 30,
                 child: FilledButton.tonal(
                   onPressed: () =>
                       ref.read(habitActionsProvider).toggleToday(habit.id),
@@ -487,7 +513,7 @@ class _DashboardHabitCard extends ConsumerWidget {
                   child: Text(
                     isCompleted ? 'Done' : 'Mark done',
                     style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         color: isCompleted ? Colors.green : null),
                   ),
                 ),
@@ -515,41 +541,5 @@ class _DashboardHabitCard extends ConsumerWidget {
       'health_and_safety' => Icons.health_and_safety,
       _ => Icons.favorite,
     };
-  }
-}
-
-// ── Settings Card ──
-
-class _SettingsSectionCard extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
-    return Column(
-      children: [
-        ListTile(
-          dense: true,
-          leading: Icon(Icons.language, color: colorScheme.primary, size: 20),
-          title: const Text('Language', style: TextStyle(fontSize: 14)),
-          trailing: const Icon(Icons.chevron_right, size: 18),
-          onTap: () => context.push('/settings'),
-        ),
-        ListTile(
-          dense: true,
-          leading:
-              Icon(Icons.palette_outlined, color: colorScheme.primary, size: 20),
-          title: const Text('Personalization', style: TextStyle(fontSize: 14)),
-          trailing: const Icon(Icons.chevron_right, size: 18),
-          onTap: () => context.push('/settings'),
-        ),
-        ListTile(
-          dense: true,
-          leading: Icon(Icons.developer_mode, color: colorScheme.primary, size: 20),
-          title: const Text('Developer', style: TextStyle(fontSize: 14)),
-          trailing: const Icon(Icons.chevron_right, size: 18),
-          onTap: () => context.push('/settings'),
-        ),
-      ],
-    );
   }
 }

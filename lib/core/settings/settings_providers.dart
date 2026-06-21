@@ -31,6 +31,8 @@ final localeProvider = StateProvider<Locale?>((ref) => null);
 
 final developerModeProvider = StateProvider<bool>((ref) => false);
 
+final weekStartProvider = StateProvider<WeekStart>((ref) => WeekStart.monday);
+
 final dashboardSectionsProvider =
     StateNotifierProvider<DashboardSectionsNotifier, List<DashboardSection>>((ref) {
   return DashboardSectionsNotifier();

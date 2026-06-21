@@ -3,10 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/settings/app_clock.dart';
 import '../models/habit.dart';
 import '../providers/habit_providers.dart';
 import '../repository/habit_repository.dart';
-import '../widgets/habit_sparkline.dart';
+import '../widgets/month_grid.dart';
 
 class HabitListScreen extends ConsumerStatefulWidget {
   const HabitListScreen({super.key});
@@ -26,6 +27,7 @@ class _HabitListScreenState extends ConsumerState<HabitListScreen>
     final l10n = AppLocalizations.of(context);
     final habitsAsync = ref.watch(habitListProvider);
     final colorScheme = Theme.of(context).colorScheme;
+    final now = ref.watch(appClockNowProvider);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.habits)),
@@ -67,6 +69,7 @@ class _HabitListScreenState extends ConsumerState<HabitListScreen>
                 child: _HabitTile(
                   habit: habit,
                   streak: streak,
+                  now: now,
                   completedDates: HabitRepository.completedDates(
                       completedDates ?? []),
                 ),
@@ -227,11 +230,13 @@ class _HabitListScreenState extends ConsumerState<HabitListScreen>
 class _HabitTile extends ConsumerWidget {
   final Habit habit;
   final int streak;
+  final DateTime now;
   final Set<DateTime> completedDates;
 
   const _HabitTile({
     required this.habit,
     required this.streak,
+    required this.now,
     required this.completedDates,
   });
 
@@ -241,89 +246,78 @@ class _HabitTile extends ConsumerWidget {
     final isCompleted = ref.watch(habitTodayStatusProvider(habit.id));
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 4),
+      margin: const EdgeInsets.only(bottom: 6),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: () => context.push('/habits/${habit.id}'),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                height: 24,
-                width: 24,
-                child: Checkbox(
-                  value: isCompleted,
-                  onChanged: (_) => ref
-                      .read(habitActionsProvider)
-                      .toggleToday(habit.id),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(_iconData(habit.icon ?? 'favorite'),
-                    color: color, size: 20),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(habit.name,
-                        style: Theme.of(context).textTheme.titleSmall),
-                    const SizedBox(height: 2),
-                    HabitSparkline(
-                      completedDates: completedDates,
-                      color: color,
-                      days: 14,
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                  ],
-                ),
-              ),
-              if (streak > 0)
-                Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.local_fire_department,
-                          size: 16,
-                          color: streak >= 7
-                              ? Colors.deepOrange
-                              : Colors.orange),
-                      const SizedBox(width: 2),
-                      Text('$streak',
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                    child: Icon(_iconData(habit.icon ?? 'favorite'),
+                        color: color, size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(habit.name,
+                        style: Theme.of(context).textTheme.titleSmall),
+                  ),
+                  if (streak > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.local_fire_department,
+                              size: 16,
                               color: streak >= 7
                                   ? Colors.deepOrange
-                                  : Colors.orange)),
-                    ],
-                  ),
-                ),
-              if (isCompleted)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Text('Done',
-                      style: TextStyle(
-                          color: Colors.green,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600)),
-                ),
-              const Icon(Icons.chevron_right, size: 20),
+                                  : Colors.orange),
+                          const SizedBox(width: 2),
+                          Text('$streak',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: streak >= 7
+                                      ? Colors.deepOrange
+                                      : Colors.orange)),
+                        ],
+                      ),
+                    ),
+                  if (isCompleted)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.green.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: const Text('Done',
+                          style: TextStyle(
+                              color: Colors.green,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600)),
+                    ),
+                  const Icon(Icons.chevron_right, size: 20),
+                ],
+              ),
+              const SizedBox(height: 10),
+              MonthGrid(
+                habitId: habit.id,
+                completedDates: completedDates,
+                color: color,
+                now: now,
+              ),
             ],
           ),
         ),

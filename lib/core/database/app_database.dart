@@ -477,6 +477,14 @@ class AppDatabase extends _$AppDatabase {
     return rows.isNotEmpty ? _mapHabitLog(rows.first) : null;
   }
 
+  Future<HabitLog?> findLogByDate(String habitId, DateTime date) async {
+    final rows = await (select(habitLogs)
+          ..where((t) =>
+              t.habitId.equals(habitId) &
+              t.date.equals(date)))
+        .get();
+    return rows.isNotEmpty ? _mapHabitLog(rows.first) : null;
+  }
 
 
   // ═════════════════════════════════════════════════════════════════════════

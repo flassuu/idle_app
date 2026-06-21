@@ -42,10 +42,11 @@ class FontSettings {
 
 enum DashboardSection {
   tasks('checklist', Icons.checklist),
-  habits('self_improvement', Icons.self_improvement),
-  settings('settings', Icons.settings);
+  habits('self_improvement', Icons.self_improvement);
 
   final String id;
   final IconData icon;
   const DashboardSection(this.id, this.icon);
 }
+
+enum WeekStart { monday, sunday }

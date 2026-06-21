@@ -127,6 +127,35 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 24),
 
+          // ── Preferences ──
+          Text('Preferences',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: colorScheme.primary, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Start of week',
+                      style: Theme.of(context).textTheme.labelLarge),
+                  const SizedBox(height: 8),
+                  SegmentedButton<WeekStart>(
+                    segments: const [
+                      ButtonSegment(value: WeekStart.monday, label: Text('Monday')),
+                      ButtonSegment(value: WeekStart.sunday, label: Text('Sunday')),
+                    ],
+                    selected: {ref.watch(weekStartProvider)},
+                    onSelectionChanged: (v) =>
+                        ref.read(weekStartProvider.notifier).state = v.first,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+
           // ── Developer ──
           Text('Developer',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
