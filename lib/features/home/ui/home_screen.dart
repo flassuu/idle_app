@@ -221,10 +221,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final configs = ref.read(tileConfigProvider);
     final config = configs[section] ?? const TileConfig();
     int? selectedColor = config.color;
-    double selectedHeight = config.height;
-    bool selectedAutoHeight = config.autoHeight;
-    double selectedScale = config.scale;
-    HabitViewMode selectedHabitMode = config.habitViewMode;
 
     showModalBottomSheet(
       context: context,
@@ -304,94 +300,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     )),
                   ],
                 ),
-                const SizedBox(height: 20),
-                // Auto height checkbox + slider
-                Row(
-                  children: [
-                    Checkbox(
-                      value: selectedAutoHeight,
-                      onChanged: (v) => setSheetState(
-                          () => selectedAutoHeight = v ?? true),
-                    ),
-                    const SizedBox(width: 8),
-                    Text('Auto height',
-                        style: Theme.of(context).textTheme.labelLarge),
-                  ],
-                ),
-                if (!selectedAutoHeight) ...[
-                  const SizedBox(height: 4),
-                  Text('Height: ${selectedHeight.round()} px',
-                      style: Theme.of(context).textTheme.labelLarge),
-                  const SizedBox(height: 4),
-                  Slider(
-                    value: selectedHeight,
-                    min: 100,
-                    max: 600,
-                    divisions: 10,
-                    label: '${selectedHeight.round()} px',
-                    onChanged: (v) =>
-                        setSheetState(() => selectedHeight = v),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                // Scale
-                Text('Scale: ${selectedScale.toStringAsFixed(1)}×',
-                    style: Theme.of(context).textTheme.labelLarge),
-                const SizedBox(height: 4),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Text('1×'),
-                        Expanded(
-                          child: Slider(
-                            value: selectedScale,
-                            min: 1.0,
-                            max: 2.0,
-                            divisions: 1,
-                            onChanged: (v) => setSheetState(
-                                () => selectedScale = v),
-                          ),
-                        ),
-                        const Text('2×'),
-                      ],
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(left: 24),
-                      child: Text(
-                        selectedScale == 1.0
-                            ? 'Compact: all in one row'
-                            : 'Large: multi-row layout',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(
-                                color: colorScheme
-                                    .onSurfaceVariant),
-                      ),
-                    ),
-                  ],
-                ),
-                // Habit view mode (only for habits tile)
-                if (section == DashboardSection.habits) ...[
-                  const SizedBox(height: 16),
-                  Text('Habit view',
-                      style: Theme.of(context).textTheme.labelLarge),
-                  const SizedBox(height: 8),
-                  SegmentedButton<HabitViewMode>(
-                    segments: const [
-                      ButtonSegment(
-                          value: HabitViewMode.row, label: Text('Row')),
-                      ButtonSegment(
-                          value: HabitViewMode.tile,
-                          label: Text('Tile')),
-                    ],
-                    selected: {selectedHabitMode},
-                    onSelectionChanged: (v) =>
-                        setSheetState(() => selectedHabitMode = v.first),
-                  ),
-                ],
                 const SizedBox(height: 24),
                 SizedBox(
                   width: double.infinity,
@@ -400,14 +308,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       final notifier =
                           ref.read(tileConfigProvider.notifier);
                       notifier.setColor(section, selectedColor);
-                      notifier.setHeight(section, selectedHeight);
-                      notifier.setAutoHeight(
-                          section, selectedAutoHeight);
-                      notifier.setScale(section, selectedScale);
-                      if (section == DashboardSection.habits) {
-                        notifier.setHabitViewMode(
-                            section, selectedHabitMode);
-                      }
                       Navigator.pop(ctx);
                     },
                     child: const Text('Save'),
@@ -415,7 +315,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ],
             ),
-          ),
+            ),
           ),
         ),
       ),
@@ -612,21 +512,16 @@ class _TileCard extends ConsumerWidget {
     final tintColor = config.color != null
         ? Color(config.color!).withValues(alpha: 0.08)
         : null;
-    final height = config.autoHeight ? null : config.height;
-    final scale = config.scale;
 
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: tintColor != null ? Clip.antiAlias : Clip.none,
       child: Container(
-        constraints: height != null
-            ? BoxConstraints(minHeight: height)
-            : null,
         decoration: tintColor != null
             ? BoxDecoration(color: tintColor)
             : null,
         child: Padding(
-          padding: EdgeInsets.all(12 * scale),
+          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
@@ -634,16 +529,16 @@ class _TileCard extends ConsumerWidget {
               Row(
                 children: [
                   Icon(section.icon,
-                      size: 18,
+                      size: 22,
                       color: colorScheme.primary),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   Text(_title(),
                       style: Theme.of(context)
                           .textTheme
-                          .titleSmall),
+                          .titleLarge),
                 ],
               ),
-              SizedBox(height: 8),
+              const SizedBox(height: 10),
               _buildContent(context, ref, config),
             ],
           ),
@@ -657,7 +552,7 @@ class _TileCard extends ConsumerWidget {
     return switch (section) {
       DashboardSection.tasks => _TasksContent(now: now),
       DashboardSection.habits =>
-        _HabitsContent(now: now, config: config),
+        _HabitsContent(now: now),
       _ => _PlaceholderContent(section: section),
     };
   }
@@ -795,9 +690,8 @@ class _TaskTile extends ConsumerWidget {
 
 class _HabitsContent extends ConsumerWidget {
   final DateTime now;
-  final TileConfig config;
 
-  const _HabitsContent({required this.now, required this.config});
+  const _HabitsContent({required this.now});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -811,28 +705,18 @@ class _HabitsContent extends ConsumerWidget {
               style:
                   TextStyle(color: colorScheme.onSurfaceVariant));
         }
-        if (config.habitViewMode == HabitViewMode.tile) {
-          final width =
-              (MediaQuery.of(context).size.width - (16 + 24 + 12)) /
-                  2;
-          return Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: habits
-                .map((h) => SizedBox(
-                      width: width,
-                      child: _TileModeHabit(
-                          habit: h, now: now, config: config),
-                    ))
-                .toList(),
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
+        final width =
+            (MediaQuery.of(context).size.width - (16 + 24 + 12)) /
+                2;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: habits
-              .map((h) => _RowModeHabit(
-                  habit: h, now: now, config: config))
+              .map((h) => SizedBox(
+                    width: width,
+                    child: _HabitCell(
+                        habit: h, now: now),
+                  ))
               .toList(),
         );
       },
@@ -842,15 +726,13 @@ class _HabitsContent extends ConsumerWidget {
   }
 }
 
-class _RowModeHabit extends ConsumerWidget {
+class _HabitCell extends ConsumerWidget {
   final Habit habit;
   final DateTime now;
-  final TileConfig config;
 
-  const _RowModeHabit({
+  const _HabitCell({
     required this.habit,
     required this.now,
-    required this.config,
   });
 
   @override
@@ -861,135 +743,6 @@ class _RowModeHabit extends ConsumerWidget {
     final logs =
         ref.watch(habitLogsProvider(habit.id)).valueOrNull ?? [];
     final completedDates = HabitRepository.completedDates(logs);
-    final scale = config.scale;
-    final weekStart = ref.watch(weekStartProvider);
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: 6 * scale),
-      child: GestureDetector(
-        onTap: () => context.push('/habits/${habit.id}'),
-        child: scale <= 1.5
-            ? Row(
-                children: [
-                  Container(
-                    width: 28 * scale,
-                    height: 28 * scale,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Icon(_habitIcon(habit.icon ?? 'favorite'),
-                        color: color, size: 16 * scale),
-                  ),
-                  SizedBox(width: 8 * scale),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: 150 * scale),
-                    child: Text(habit.name,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(fontSize: 15 * scale),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
-                  ),
-                  SizedBox(width: 6 * scale),
-                  _StreakBadge(
-                      streak: streak,
-                      todayDone: todayDone,
-                      scale: scale),
-                  SizedBox(width: 6 * scale),
-                  _WeekSquares(
-                    completedDates: completedDates,
-                    color: color,
-                    now: now,
-                    habitId: habit.id,
-                    scale: scale,
-                    weekStart: weekStart,
-                  ),
-                  SizedBox(width: 6 * scale),
-                  _MarkButton(habitId: habit.id, scale: scale),
-                ],
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 28 * scale,
-                        height: 28 * scale,
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Icon(
-                            _habitIcon(habit.icon ?? 'favorite'),
-                            color: color,
-                            size: 16 * scale),
-                      ),
-                      SizedBox(width: 8 * scale),
-                      Expanded(
-                        child: Text(habit.name,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(fontSize: 15 * scale),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis),
-                      ),
-                      SizedBox(width: 6 * scale),
-                      _StreakBadge(
-                          streak: streak,
-                          todayDone: todayDone,
-                          scale: scale),
-                    ],
-                  ),
-                  SizedBox(height: 6 * scale),
-                  Center(
-                    child: _WeekSquares(
-                      completedDates: completedDates,
-                      color: color,
-                      now: now,
-                      habitId: habit.id,
-                      scale: scale,
-                      weekStart: weekStart,
-                    ),
-                  ),
-                  SizedBox(height: 6 * scale),
-                  Row(
-                    children: [
-                      const Expanded(child: SizedBox()),
-                      _MarkButton(habitId: habit.id, scale: scale),
-                      const Expanded(child: SizedBox()),
-                    ],
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-}
-
-class _TileModeHabit extends ConsumerWidget {
-  final Habit habit;
-  final DateTime now;
-  final TileConfig config;
-
-  const _TileModeHabit({
-    required this.habit,
-    required this.now,
-    required this.config,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final color = habit.colorValue;
-    final streak = ref.watch(habitStreakProvider(habit.id));
-    final todayDone = ref.watch(habitTodayStatusProvider(habit.id));
-    final logs =
-        ref.watch(habitLogsProvider(habit.id)).valueOrNull ?? [];
-    final completedDates = HabitRepository.completedDates(logs);
-    final scale = config.scale;
     final weekStart = ref.watch(weekStartProvider);
 
     return Card(
@@ -998,49 +751,54 @@ class _TileModeHabit extends ConsumerWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: () => context.push('/habits/${habit.id}'),
         child: Padding(
-          padding: EdgeInsets.all(8 * scale),
+          padding: const EdgeInsets.all(8),
           child: Column(
             children: [
               Row(
                 children: [
                   Container(
-                    width: 24 * scale,
-                    height: 24 * scale,
+                    width: 24,
+                    height: 24,
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Icon(_habitIcon(habit.icon ?? 'favorite'),
-                        color: color, size: 14 * scale),
+                        color: color, size: 14),
                   ),
-                  SizedBox(width: 6 * scale),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(habit.name,
                         style: Theme.of(context)
                             .textTheme
-                            .bodyMedium
-                            ?.copyWith(fontSize: 14 * scale),
+                            .bodyMedium,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
                   ),
-                  SizedBox(width: 2),
+                  const SizedBox(width: 2),
                   _StreakBadge(
                       streak: streak,
-                      todayDone: todayDone,
-                      scale: scale * 0.85),
+                      todayDone: todayDone),
                 ],
               ),
-              SizedBox(height: 8 * scale),
-              _WeekSquares(
-                completedDates: completedDates,
-                color: color,
-                now: now,
-                habitId: habit.id,
-                scale: scale * 0.9,
-                weekStart: weekStart,
+              const SizedBox(height: 8),
+              Center(
+                child: _WeekSquares(
+                  completedDates: completedDates,
+                  color: color,
+                  now: now,
+                  habitId: habit.id,
+                  weekStart: weekStart,
+                ),
               ),
-              SizedBox(height: 6 * scale),
-              _MarkButton(habitId: habit.id, scale: scale),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Expanded(child: SizedBox()),
+                  _MarkButton(habitId: habit.id),
+                  const Expanded(child: SizedBox()),
+                ],
+              ),
             ],
           ),
         ),
@@ -1056,7 +814,6 @@ class _WeekSquares extends ConsumerWidget {
   final Color color;
   final DateTime now;
   final String habitId;
-  final double scale;
   final WeekStart weekStart;
 
   const _WeekSquares({
@@ -1064,7 +821,6 @@ class _WeekSquares extends ConsumerWidget {
     required this.color,
     required this.now,
     required this.habitId,
-    this.scale = 1.0,
     this.weekStart = WeekStart.monday,
   });
 
@@ -1077,7 +833,7 @@ class _WeekSquares extends ConsumerWidget {
         weekStart == WeekStart.monday ? 1 : 7;
     final firstDay = nowDate
         .subtract(Duration(days: (weekday - firstDayOffset) % 7));
-    final sqSize = 18 * scale;
+    const sqSize = 18.0;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -1096,7 +852,7 @@ class _WeekSquares extends ConsumerWidget {
           child: Container(
             width: sqSize,
             height: sqSize,
-            margin: EdgeInsets.symmetric(horizontal: 1.5 * scale),
+            margin: const EdgeInsets.symmetric(horizontal: 1.5),
             decoration: BoxDecoration(
               color: isCompleted
                   ? color.withValues(alpha: 0.7)
@@ -1126,16 +882,15 @@ class _WeekSquares extends ConsumerWidget {
 
 class _MarkButton extends ConsumerWidget {
   final String habitId;
-  final double scale;
 
-  const _MarkButton({required this.habitId, this.scale = 1.0});
+  const _MarkButton({required this.habitId});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isCompleted =
         ref.watch(habitTodayStatusProvider(habitId));
     return SizedBox(
-      height: 28 * scale,
+      height: 28,
       child: FilledButton.tonal(
         onPressed: () =>
             ref.read(habitToggleTodayProvider)(habitId),
@@ -1148,7 +903,7 @@ class _MarkButton extends ConsumerWidget {
         child: Text(
           isCompleted ? 'Done' : 'Mark',
           style: TextStyle(
-              fontSize: 14 * scale,
+              fontSize: 14,
               color: isCompleted ? Colors.green : null),
         ),
       ),
@@ -1161,12 +916,10 @@ class _MarkButton extends ConsumerWidget {
 class _StreakBadge extends StatefulWidget {
   final int streak;
   final bool todayDone;
-  final double scale;
 
   const _StreakBadge({
     required this.streak,
     required this.todayDone,
-    this.scale = 1.0,
   });
 
   @override
@@ -1192,7 +945,7 @@ class _StreakBadgeState extends State<_StreakBadge>
   @override
   void didUpdateWidget(_StreakBadge old) {
     super.didUpdateWidget(old);
-    if (old.streak != widget.streak || old.scale != widget.scale) {
+    if (old.streak != widget.streak) {
       _overflow = '${widget.streak}'.length > 2;
       if (_overflow) {
         _anim.repeat(reverse: true);
@@ -1216,7 +969,7 @@ class _StreakBadgeState extends State<_StreakBadge>
         ? (widget.streak >= 7 ? Colors.deepOrange : Colors.orange)
         : Colors.grey;
 
-    final fontSize = 12 * widget.scale;
+    const fontSize = 12.0;
     final textStyle = TextStyle(
       fontSize: fontSize,
       fontWeight: FontWeight.w600,
@@ -1227,7 +980,7 @@ class _StreakBadgeState extends State<_StreakBadge>
     final digits = textStr.length;
 
     return Container(
-      width: 30 * widget.scale + 14,
+      width: 44,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6),
@@ -1236,7 +989,7 @@ class _StreakBadgeState extends State<_StreakBadge>
       child: Row(
         children: [
           Icon(Icons.local_fire_department,
-              size: 14 * widget.scale, color: streakColor),
+              size: 14, color: streakColor),
           const SizedBox(width: 2),
           Expanded(
             child: ClipRect(

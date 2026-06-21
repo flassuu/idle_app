@@ -68,76 +68,9 @@ class TileConfigNotifier
   TileConfigNotifier() : super(SettingsService.getTileConfigs());
 
   void setColor(DashboardSection section, int? color) {
-    final current = state[section] ?? const TileConfig();
     state = {
       ...state,
-      section: TileConfig(
-        color: color,
-        height: current.height,
-        autoHeight: current.autoHeight,
-        scale: current.scale,
-        habitViewMode: current.habitViewMode,
-      ),
-    };
-    SettingsService.setTileConfigs(state);
-  }
-
-  void setHeight(DashboardSection section, double height) {
-    final current = state[section] ?? const TileConfig();
-    state = {
-      ...state,
-      section: TileConfig(
-        color: current.color,
-        height: height,
-        autoHeight: current.autoHeight,
-        scale: current.scale,
-        habitViewMode: current.habitViewMode,
-      ),
-    };
-    SettingsService.setTileConfigs(state);
-  }
-
-  void setAutoHeight(DashboardSection section, bool auto) {
-    final current = state[section] ?? const TileConfig();
-    state = {
-      ...state,
-      section: TileConfig(
-        color: current.color,
-        height: current.height,
-        autoHeight: auto,
-        scale: current.scale,
-        habitViewMode: current.habitViewMode,
-      ),
-    };
-    SettingsService.setTileConfigs(state);
-  }
-
-  void setScale(DashboardSection section, double scale) {
-    final current = state[section] ?? const TileConfig();
-    state = {
-      ...state,
-      section: TileConfig(
-        color: current.color,
-        height: current.height,
-        autoHeight: current.autoHeight,
-        scale: scale,
-        habitViewMode: current.habitViewMode,
-      ),
-    };
-    SettingsService.setTileConfigs(state);
-  }
-
-  void setHabitViewMode(DashboardSection section, HabitViewMode mode) {
-    final current = state[section] ?? const TileConfig();
-    state = {
-      ...state,
-      section: TileConfig(
-        color: current.color,
-        height: current.height,
-        autoHeight: current.autoHeight,
-        scale: current.scale,
-        habitViewMode: mode,
-      ),
+      section: TileConfig(color: color),
     };
     SettingsService.setTileConfigs(state);
   }
