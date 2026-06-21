@@ -341,9 +341,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 Slider(
                   value: selectedScale,
                   min: 0.5,
-                  max: 3.0,
-                  divisions: 25,
-                  label: '${selectedScale.toStringAsFixed(1)}×',
+                  max: 2.0,
+                  divisions: 6,
+                  label: '${selectedScale.toStringAsFixed(2)}×',
                   onChanged: (v) =>
                       setSheetState(() => selectedScale = v),
                 ),
@@ -838,16 +838,14 @@ class _RowModeHabit extends ConsumerWidget {
     final scale = config.scale;
     final weekStart = ref.watch(weekStartProvider);
 
-    final streakActive = todayDone && streak > 0;
-    final streakColor = streakActive
-        ? (streak >= 7 ? Colors.deepOrange : Colors.orange)
-        : Colors.grey;
-
     return Padding(
       padding: EdgeInsets.only(bottom: 6 * scale),
       child: GestureDetector(
         onTap: () => context.push('/habits/${habit.id}'),
-        child: Row(
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6 * scale,
+          runSpacing: 4 * scale,
           children: [
             Container(
               width: 28 * scale,
@@ -859,8 +857,8 @@ class _RowModeHabit extends ConsumerWidget {
               child: Icon(_habitIcon(habit.icon ?? 'favorite'),
                   color: color, size: 16 * scale),
             ),
-            SizedBox(width: 8 * scale),
-            Expanded(
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 160 * scale),
               child: Text(habit.name,
                   style: Theme.of(context)
                       .textTheme
@@ -869,30 +867,10 @@ class _RowModeHabit extends ConsumerWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis),
             ),
-            SizedBox(width: 4),
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(
-                    color: streakColor.withValues(alpha: 0.5)),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.local_fire_department,
-                      size: 14 * scale, color: streakColor),
-                  const SizedBox(width: 1),
-                  Text('$streak',
-                      style: TextStyle(
-                          fontSize: 12 * scale,
-                          fontWeight: FontWeight.w600,
-                          color: streakColor)),
-                ],
-              ),
-            ),
-            SizedBox(width: 4),
+            _StreakBadge(
+                streak: streak,
+                todayDone: todayDone,
+                scale: scale),
             _WeekSquares(
               completedDates: completedDates,
               color: color,
@@ -901,7 +879,6 @@ class _RowModeHabit extends ConsumerWidget {
               scale: scale,
               weekStart: weekStart,
             ),
-            SizedBox(width: 6 * scale),
             _MarkButton(habitId: habit.id, scale: scale),
           ],
         ),
@@ -931,11 +908,6 @@ class _TileModeHabit extends ConsumerWidget {
     final completedDates = HabitRepository.completedDates(logs);
     final scale = config.scale;
     final weekStart = ref.watch(weekStartProvider);
-
-    final streakActive = todayDone && streak > 0;
-    final streakColor = streakActive
-        ? (streak >= 7 ? Colors.deepOrange : Colors.orange)
-        : Colors.grey;
 
     return Card(
       margin: EdgeInsets.zero,
@@ -969,29 +941,10 @@ class _TileModeHabit extends ConsumerWidget {
                         overflow: TextOverflow.ellipsis),
                   ),
                   SizedBox(width: 2),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 4, vertical: 1),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(
-                          color:
-                              streakColor.withValues(alpha: 0.5)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.local_fire_department,
-                            size: 12 * scale,
-                            color: streakColor),
-                        Text('$streak',
-                            style: TextStyle(
-                                fontSize: 10 * scale,
-                                fontWeight: FontWeight.w600,
-                                color: streakColor)),
-                      ],
-                    ),
-                  ),
+                  _StreakBadge(
+                      streak: streak,
+                      todayDone: todayDone,
+                      scale: scale * 0.85),
                 ],
               ),
               SizedBox(height: 8 * scale),
@@ -1116,6 +1069,161 @@ class _MarkButton extends ConsumerWidget {
               color: isCompleted ? Colors.green : null),
         ),
       ),
+    );
+  }
+}
+
+// ── Streak Badge ──
+
+class _StreakBadge extends StatefulWidget {
+  final int streak;
+  final bool todayDone;
+  final double scale;
+
+  const _StreakBadge({
+    required this.streak,
+    required this.todayDone,
+    this.scale = 1.0,
+  });
+
+  @override
+  State<_StreakBadge> createState() => _StreakBadgeState();
+}
+
+class _StreakBadgeState extends State<_StreakBadge>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _anim;
+  double _textWidth = 0;
+  double _twoDigitWidth = 0;
+  bool _overflow = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _anim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3000),
+    );
+    _measure();
+  }
+
+  @override
+  void didUpdateWidget(_StreakBadge old) {
+    super.didUpdateWidget(old);
+    if (old.streak != widget.streak) _measure();
+  }
+
+  void _measure() {
+    final fontSize = 12 * widget.scale;
+    final style =
+        TextStyle(fontSize: fontSize, fontWeight: FontWeight.w600);
+
+    final tp = TextPainter(
+      text: TextSpan(text: '${widget.streak}', style: style),
+      maxLines: 1,
+      textDirection: TextDirection.ltr,
+    )..layout();
+    _textWidth = tp.width;
+
+    final twoTp = TextPainter(
+      text: const TextSpan(text: '99', style: TextStyle(fontWeight: FontWeight.w600)),
+      maxLines: 1,
+      textDirection: TextDirection.ltr,
+    )..layout();
+    _twoDigitWidth = twoTp.width * widget.scale;
+
+    _overflow = _textWidth > _twoDigitWidth;
+
+    if (_overflow) {
+      _anim.repeat(reverse: true);
+    } else {
+      _anim.stop();
+      _anim.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final streakActive = widget.todayDone && widget.streak > 0;
+    final streakColor = streakActive
+        ? (widget.streak >= 7 ? Colors.deepOrange : Colors.orange)
+        : Colors.grey;
+
+    final fontSize = 12 * widget.scale;
+    final textStyle = TextStyle(
+      fontSize: fontSize,
+      fontWeight: FontWeight.w600,
+      color: streakColor,
+    );
+
+    return Container(
+      width: _twoDigitWidth + 14 * widget.scale + 2 + 12,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: streakColor.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.local_fire_department,
+              size: 14 * widget.scale, color: streakColor),
+          const SizedBox(width: 2),
+          ClipRect(
+            child: SizedBox(
+              width: _twoDigitWidth,
+              child: _overflow
+                  ? _AutoScrollText(
+                      text: '${widget.streak}',
+                      style: textStyle,
+                      width: _twoDigitWidth,
+                      anim: _anim,
+                    )
+                  : Text(
+                      '${widget.streak}',
+                      style: textStyle,
+                      textAlign: TextAlign.right,
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AutoScrollText extends StatelessWidget {
+  final String text;
+  final TextStyle style;
+  final double width;
+  final Animation<double> anim;
+
+  const _AutoScrollText({
+    required this.text,
+    required this.style,
+    required this.width,
+    required this.anim,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tp = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: 1,
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final textW = tp.width;
+    final scroll = textW - width + 8;
+
+    return Transform.translate(
+      offset: Offset(-anim.value * scroll, 0),
+      child: Text(text, style: style),
     );
   }
 }
