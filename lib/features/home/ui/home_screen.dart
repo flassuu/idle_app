@@ -777,7 +777,7 @@ class _HabitsContent extends ConsumerWidget {
         }
         return LayoutBuilder(
           builder: (context, constraints) {
-            final width = (constraints.maxWidth - 8) / 2;
+            final width = (constraints.maxWidth - 12) / 2;
             return Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -914,47 +914,56 @@ class _WeekSquares extends ConsumerWidget {
         weekStart == WeekStart.monday ? 1 : 7;
     final firstDay = nowDate
         .subtract(Duration(days: (weekday - firstDayOffset) % 7));
-    const sqSize = 20.0;
 
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: List.generate(7, (i) {
-        final day = firstDay.add(Duration(days: i));
-        final isCompleted = completedDates.contains(day);
-        final isToday = day == nowDate;
-        final isPast = day.isBefore(nowDate) || isToday;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const margin = 2.0;
+        final sqSize =
+            ((constraints.maxWidth - 7 * margin * 2) / 7)
+                .floorToDouble()
+                .clamp(10.0, 20.0);
 
-        return GestureDetector(
-          onTap: isPast
-              ? () => ref
-                  .read(habitActionsProvider)
-                  .toggleDate(habitId, day)
-              : null,
-          child: Container(
-            width: sqSize,
-            height: sqSize,
-            margin: const EdgeInsets.symmetric(horizontal: 2),
-            decoration: BoxDecoration(
-              color: isCompleted
-                  ? color.withValues(alpha: 0.7)
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(7, (i) {
+            final day = firstDay.add(Duration(days: i));
+            final isCompleted = completedDates.contains(day);
+            final isToday = day == nowDate;
+            final isPast = day.isBefore(nowDate) || isToday;
+
+            return GestureDetector(
+              onTap: isPast
+                  ? () => ref
+                      .read(habitActionsProvider)
+                      .toggleDate(habitId, day)
                   : null,
-              borderRadius: BorderRadius.circular(3),
-              border: Border.all(
-                color: isCompleted
-                    ? color
-                    : isToday
-                        ? colorScheme.primary
-                        : isPast
-                            ? colorScheme.outline
-                                .withValues(alpha: 0.3)
-                            : colorScheme.outline
-                                .withValues(alpha: 0.12),
-                width: isToday ? 2 : 1,
+              child: Container(
+                width: sqSize,
+                height: sqSize,
+                margin: EdgeInsets.symmetric(horizontal: margin),
+                decoration: BoxDecoration(
+                  color: isCompleted
+                      ? color.withValues(alpha: 0.7)
+                      : null,
+                  borderRadius: BorderRadius.circular(3),
+                  border: Border.all(
+                    color: isCompleted
+                        ? color
+                        : isToday
+                            ? colorScheme.primary
+                            : isPast
+                                ? colorScheme.outline
+                                    .withValues(alpha: 0.3)
+                                : colorScheme.outline
+                                    .withValues(alpha: 0.12),
+                    width: isToday ? 2 : 1,
+                  ),
+                ),
               ),
-            ),
-          ),
+            );
+          }),
         );
-      }),
+      },
     );
   }
 }
