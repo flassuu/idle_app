@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/app_providers.dart';
+import '../../../core/settings/app_clock.dart';
 import '../models/habit.dart';
 import '../repository/habit_repository.dart';
 
@@ -27,13 +28,14 @@ final habitActionsProvider = Provider<HabitRepository>((ref) {
 
 final habitStreakProvider = Provider.family<int, String>((ref, habitId) {
   final logs = ref.watch(habitLogsProvider(habitId)).valueOrNull ?? [];
-  return HabitRepository.calculateStreak(logs);
+  final now = ref.watch(appClockNowProvider);
+  return HabitRepository.calculateStreak(logs, now: now);
 });
 
 final habitTodayStatusProvider = Provider.family<bool, String>((ref, habitId) {
   final logs = ref.watch(habitLogsProvider(habitId)).valueOrNull ?? [];
-  final today = DateTime.now();
-  final todayDate = DateTime(today.year, today.month, today.day);
+  final now = ref.watch(appClockNowProvider);
+  final todayDate = DateTime(now.year, now.month, now.day);
   return logs.any((l) =>
       l.date.year == todayDate.year &&
       l.date.month == todayDate.month &&

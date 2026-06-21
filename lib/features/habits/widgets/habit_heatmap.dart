@@ -4,6 +4,7 @@ class HabitHeatmap extends StatelessWidget {
   final Set<DateTime> completedDates;
   final Color habitColor;
   final int months;
+  final DateTime? now;
 
   static const _cellSize = 14.0;
   static const _cellGap = 3.0;
@@ -16,12 +17,13 @@ class HabitHeatmap extends StatelessWidget {
     required this.completedDates,
     required this.habitColor,
     this.months = 12,
+    this.now,
   });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final today = DateTime.now();
+    final today = now ?? DateTime.now();
     final todayDate = DateTime(today.year, today.month, today.day);
     final startDate = todayDate.subtract(Duration(days: 365 * months ~/ 12));
 

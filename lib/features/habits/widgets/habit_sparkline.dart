@@ -4,6 +4,7 @@ class HabitSparkline extends StatelessWidget {
   final Set<DateTime> completedDates;
   final Color color;
   final int days;
+  final DateTime? now;
 
   static const _dotSize = 6.0;
   static const _dotGap = 2.0;
@@ -13,12 +14,13 @@ class HabitSparkline extends StatelessWidget {
     required this.completedDates,
     required this.color,
     this.days = 7,
+    this.now,
   });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final today = DateTime.now();
+    final today = now ?? DateTime.now();
     final todayDate = DateTime(today.year, today.month, today.day);
 
     return Row(

@@ -7,6 +7,7 @@ import '../../features/todo/ui/category_manager_screen.dart';
 import '../../features/habits/ui/habit_list_screen.dart';
 import '../../features/habits/ui/habit_detail_screen.dart';
 import '../../features/dashboard/ui/dashboard_screen.dart';
+import '../../features/settings/ui/settings_screen.dart';
 
 final GlobalKey<NavigatorState> _rootNavigator = GlobalKey<NavigatorState>();
 
@@ -79,6 +80,11 @@ final appRouterProvider = GoRouter(
       builder: (_, state) => HabitDetailScreen(
         id: state.pathParameters['id']!,
       ),
+    ),
+    GoRoute(
+      path: '/settings',
+      parentNavigatorKey: _rootNavigator,
+      builder: (_, _) => const SettingsScreen(),
     ),
   ],
 );

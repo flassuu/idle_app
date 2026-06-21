@@ -63,10 +63,10 @@ class HabitRepository {
     }
   }
 
-  static int calculateStreak(List<HabitLog> logs) {
+  static int calculateStreak(List<HabitLog> logs, {DateTime? now}) {
     if (logs.isEmpty) return 0;
 
-    final today = DateTime.now();
+    final today = now ?? DateTime.now();
     final todayDate = DateTime(today.year, today.month, today.day);
 
     final logDates = logs
@@ -88,5 +88,14 @@ class HabitRepository {
     return logs
         .map((l) => DateTime(l.date.year, l.date.month, l.date.day))
         .toSet();
+  }
+
+  static Set<DateTime> lastNDays(int n, {DateTime? now}) {
+    final today = now ?? DateTime.now();
+    final todayDate = DateTime(today.year, today.month, today.day);
+    return {
+      for (var i = 0; i < n; i++)
+        todayDate.subtract(Duration(days: i)),
+    };
   }
 }

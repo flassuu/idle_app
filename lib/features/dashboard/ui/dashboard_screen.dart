@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/localization/app_localizations.dart';
+import '../../../core/settings/app_settings.dart';
+import '../../../core/settings/settings_providers.dart';
 import '../../habits/models/habit.dart';
 import '../../habits/providers/habit_providers.dart';
 import '../../habits/repository/habit_repository.dart';
@@ -17,26 +20,36 @@ class DashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
-    final tasksAsync = ref.watch(todayTasksProvider);
-    final habitsAsync = ref.watch(habitListProvider);
+    final sections = ref.watch(dashboardSectionsProvider);
 
-    final hour = DateTime.now().hour;
+    final now = DateTime.now();
+    final hour = now.hour;
     final greeting = switch (hour) {
       < 12 => l10n.greetingMorning,
       < 17 => l10n.greetingAfternoon,
       _ => l10n.greetingEvening,
     };
 
-    final now = DateTime.now();
-    final dateStr = '${now.day}.${now.month}.${now.year}';
+    const dayNames = [
+      'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'
+    ];
+    const monthNames = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    final dateStr =
+        '${dayNames[now.weekday - 1]}, ${monthNames[now.month - 1]} ${now.day}';
 
     return Scaffold(
       appBar: AppBar(
         title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               greeting,
-              style: Theme.of(context).textTheme.titleMedium,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
             ),
             Text(
               dateStr,
@@ -46,115 +59,253 @@ class DashboardScreen extends ConsumerWidget {
             ),
           ],
         ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _TodayTasksSection(tasksAsync: tasksAsync, ref: ref),
-          const SizedBox(height: 16),
-          _HabitsSection(habitsAsync: habitsAsync, ref: ref),
-          const SizedBox(height: 16),
-          _SettingsSection(),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => context.push('/settings'),
+          ),
         ],
       ),
+      body: sections.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.widgets_outlined,
+                      size: 64, color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3)),
+                  const SizedBox(height: 12),
+                  Text('No widgets',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant)),
+                  const SizedBox(height: 8),
+                  Text('Tap + to add widgets',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6))),
+                ],
+              ),
+            )
+          : ReorderableListView.builder(
+              padding: const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 80),
+              itemCount: sections.length + 1,
+              onReorderItem: (oldIndex, newIndex) {
+                ref.read(dashboardSectionsProvider.notifier).reorder(oldIndex, newIndex);
+              },
+              buildDefaultDragHandles: false,
+              proxyDecorator: (child, _, _) => Material(
+                elevation: 4,
+                borderRadius: BorderRadius.circular(12),
+                child: child,
+              ),
+              itemBuilder: (_, index) {
+                if (index == sections.length) {
+                  return _AddWidgetButton(key: const ValueKey('__add__'), ref: ref);
+                }
+
+                final section = sections[index];
+                return _DashboardSectionWrapper(
+                  key: ValueKey(section),
+                  section: section,
+                  ref: ref,
+                );
+              },
+            ),
     );
   }
 }
 
-class _TodayTasksSection extends ConsumerWidget {
-  final AsyncValue<List<Task>> tasksAsync;
+class _DashboardSectionWrapper extends StatelessWidget {
+  final DashboardSection section;
   final WidgetRef ref;
 
-  const _TodayTasksSection({
-    required this.tasksAsync,
+  const _DashboardSectionWrapper({
+    super.key,
+    required this.section,
     required this.ref,
   });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        child: Column(
+          children: [
+            // Drag handle + title + delete
+            Padding(
+              padding: const EdgeInsets.only(left: 4, right: 4, top: 4),
+              child: Row(
+                children: [
+                  ReorderableDragStartListener(
+                    index: ref.read(dashboardSectionsProvider).indexOf(section),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Icon(Icons.drag_handle, color: colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(section.icon, size: 18, color: colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Text(_sectionTitle(section),
+                      style: Theme.of(context).textTheme.titleSmall),
+                  const Spacer(),
+                  IconButton(
+                    icon: Icon(Icons.close, size: 18, color: colorScheme.onSurfaceVariant),
+                    onPressed: () {
+                      HapticFeedback.mediumImpact();
+                      ref.read(dashboardSectionsProvider.notifier).remove(section);
+                    },
+                  ),
+                ],
+              ),
+            ),
+            // Content
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: _buildContent(context),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _sectionTitle(DashboardSection s) {
+    return switch (s) {
+      DashboardSection.tasks => 'Tasks',
+      DashboardSection.habits => 'Habits',
+      DashboardSection.settings => 'Settings',
+    };
+  }
+
+  Widget _buildContent(BuildContext context) {
+    return switch (section) {
+      DashboardSection.tasks => _TodayTasksSection(ref: ref),
+      DashboardSection.habits => _HabitsSection(ref: ref),
+      DashboardSection.settings => _SettingsSectionCard(),
+    };
+  }
+}
+
+class _AddWidgetButton extends StatelessWidget {
+  final WidgetRef ref;
+
+  const _AddWidgetButton({super.key, required this.ref});
+
+  @override
+  Widget build(BuildContext context) {
+    final available = ref.watch(dashboardSectionsProvider.notifier).available;
+    if (available.isEmpty) return const SizedBox.shrink();
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: OutlinedButton.icon(
+          onPressed: () => _showAddSheet(context, ref),
+          icon: const Icon(Icons.add, size: 18),
+          label: const Text('Add widget'),
+        ),
+      ),
+    );
+  }
+
+  void _showAddSheet(BuildContext context, WidgetRef ref) {
+    final available = ref.read(dashboardSectionsProvider.notifier).available;
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('Add widget',
+                  style: Theme.of(context).textTheme.titleMedium),
+            ),
+            ...available.map((s) => ListTile(
+                  leading: Icon(s.icon),
+                  title: Text(_title(s)),
+                  onTap: () {
+                    ref.read(dashboardSectionsProvider.notifier).add(s);
+                    Navigator.of(ctx).pop();
+                  },
+                )),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  String _title(DashboardSection s) {
+    return switch (s) {
+      DashboardSection.tasks => 'Tasks',
+      DashboardSection.habits => 'Habits',
+      DashboardSection.settings => 'Settings',
+    };
+  }
+}
+
+// ── Today Tasks ──
+
+class _TodayTasksSection extends ConsumerWidget {
+  final WidgetRef ref;
+
+  const _TodayTasksSection({required this.ref});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final tasksAsync = ref.watch(todayTasksProvider);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        tasksAsync.when(
+          data: (tasks) {
+            final today = DateTime.now();
+            final todayStart = DateTime(today.year, today.month, today.day);
+            final todayEnd = todayStart.add(const Duration(days: 1));
+
+            final todayTasks = tasks.where((t) {
+              if (t.dueDate == null) return true;
+              return t.dueDate!.isAfter(todayStart) &&
+                  t.dueDate!.isBefore(todayEnd);
+            }).toList();
+
+            if (todayTasks.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(l10n.noTasks,
+                    style: TextStyle(color: colorScheme.onSurfaceVariant)),
+              );
+            }
+
+            final completed = todayTasks.where((t) => t.isCompleted).length;
+            return Column(
               children: [
-                Icon(Icons.checklist, color: colorScheme.primary, size: 20),
-                const SizedBox(width: 8),
-                Text(
-                  l10n.tasks,
-                  style: Theme.of(context).textTheme.titleMedium,
+                LinearProgressIndicator(
+                  value: completed / todayTasks.length,
+                  backgroundColor: colorScheme.surfaceContainerHighest,
+                  color: colorScheme.primary,
                 ),
-                const Spacer(),
-                TextButton(
-                  onPressed: () => context.go('/tasks'),
-                  child: const Text('See all'),
-                ),
+                const SizedBox(height: 6),
+                Text('$completed/${todayTasks.length} completed',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant)),
+                const SizedBox(height: 8),
+                ...todayTasks.take(5).map(
+                      (task) => _DashboardTaskTile(task: task, ref: ref),
+                    ),
               ],
-            ),
-            const SizedBox(height: 8),
-            tasksAsync.when(
-              data: (tasks) {
-                final today = DateTime.now();
-                final todayStart =
-                    DateTime(today.year, today.month, today.day);
-                final todayEnd = todayStart.add(const Duration(days: 1));
-
-                final todayTasks = tasks.where((t) {
-                  if (t.dueDate == null) return true;
-                  return t.dueDate!.isAfter(todayStart) &&
-                      t.dueDate!.isBefore(todayEnd);
-                }).toList();
-
-                if (todayTasks.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Center(
-                      child: Text(
-                        l10n.noTasks,
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  );
-                }
-
-                final completed =
-                    todayTasks.where((t) => t.isCompleted).length;
-                return Column(
-                  children: [
-                    LinearProgressIndicator(
-                      value: todayTasks.isEmpty
-                          ? 0
-                          : completed / todayTasks.length,
-                      backgroundColor: colorScheme.surfaceContainerHighest,
-                      color: colorScheme.primary,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '$completed/${todayTasks.length} completed',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                    const SizedBox(height: 8),
-                    ...todayTasks.take(5).map(
-                          (task) => _DashboardTaskTile(task: task, ref: ref),
-                        ),
-                  ],
-                );
-              },
-              error: (e, _) => Text('Error: $e'),
-              loading: () => const LinearProgressIndicator(),
-            ),
-          ],
+            );
+          },
+          error: (e, _) => Text('Error: $e'),
+          loading: () => const LinearProgressIndicator(),
         ),
-      ),
+      ],
     );
   }
 }
@@ -178,8 +329,7 @@ class _DashboardTaskTile extends ConsumerWidget {
             width: 24,
             child: Checkbox(
               value: task.isCompleted,
-              onChanged: (_) =>
-                  ref.read(taskActionsProvider).toggle(task.id),
+              onChanged: (_) => ref.read(taskActionsProvider).toggle(task.id),
             ),
           ),
           const SizedBox(width: 12),
@@ -187,8 +337,7 @@ class _DashboardTaskTile extends ConsumerWidget {
             child: Text(
               task.title,
               style: TextStyle(
-                decoration:
-                    task.isCompleted ? TextDecoration.lineThrough : null,
+                decoration: task.isCompleted ? TextDecoration.lineThrough : null,
                 color: task.isCompleted
                     ? colorScheme.onSurfaceVariant
                     : colorScheme.onSurface,
@@ -201,82 +350,51 @@ class _DashboardTaskTile extends ConsumerWidget {
   }
 }
 
+// ── Habits ──
+
 class _HabitsSection extends ConsumerWidget {
-  final AsyncValue<List<Habit>> habitsAsync;
   final WidgetRef ref;
 
-  const _HabitsSection({
-    required this.habitsAsync,
-    required this.ref,
-  });
+  const _HabitsSection({required this.ref});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
+    final habitsAsync = ref.watch(habitListProvider);
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.self_improvement,
-                    color: colorScheme.primary, size: 20),
-                const SizedBox(width: 8),
-                Text(
-                  l10n.habits,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const Spacer(),
-                TextButton(
-                  onPressed: () => context.go('/habits'),
-                  child: const Text('See all'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            habitsAsync.when(
-              data: (habits) {
-                if (habits.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Center(
-                      child: Text(
-                        'No habits yet',
-                        style: TextStyle(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  );
-                }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        habitsAsync.when(
+          data: (habits) {
+            if (habits.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text('No habits yet',
+                    style: TextStyle(color: colorScheme.onSurfaceVariant)),
+              );
+            }
 
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                    childAspectRatio: 1.1,
-                  ),
-                  itemCount: habits.length,
-                  itemBuilder: (_, index) {
-                    final habit = habits[index];
-                    return _DashboardHabitCard(habit: habit, ref: ref);
-                  },
-                );
+            return GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+                childAspectRatio: 1.1,
+              ),
+              itemCount: habits.length,
+              itemBuilder: (_, index) {
+                final habit = habits[index];
+                return _DashboardHabitCard(habit: habit, ref: ref);
               },
-              error: (e, _) => Text('Error: $e'),
-              loading: () => const LinearProgressIndicator(),
-            ),
-          ],
+            );
+          },
+          error: (e, _) => Text('Error: $e'),
+          loading: () => const LinearProgressIndicator(),
         ),
-      ),
+      ],
     );
   }
 }
@@ -349,8 +467,7 @@ class _DashboardHabitCard extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis),
               const Spacer(),
               HabitSparkline(
-                completedDates:
-                    HabitRepository.completedDates(logs),
+                completedDates: HabitRepository.completedDates(logs),
                 color: color,
                 days: 14,
               ),
@@ -401,83 +518,38 @@ class _DashboardHabitCard extends ConsumerWidget {
   }
 }
 
-class _SettingsSection extends StatelessWidget {
-  const _SettingsSection();
+// ── Settings Card ──
 
+class _SettingsSectionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Card(
-      child: Column(
-        children: [
-          ListTile(
-            leading: Icon(Icons.language, color: colorScheme.primary),
-            title: const Text('Language'),
-            subtitle: const Text('English / Русский'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _showLanguageSheet(context),
-          ),
-          Divider(height: 1, indent: 16, endIndent: 16),
-          ListTile(
-            leading: Icon(Icons.info_outline, color: colorScheme.primary),
-            title: const Text('About'),
-            subtitle: const Text('Version 0.2.0'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _showAboutDialog(context),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showLanguageSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Text('Select language',
-                  style: Theme.of(context).textTheme.titleMedium),
-            ),
-            ListTile(
-              leading: const Icon(Icons.check, color: Colors.transparent),
-              title: const Text('English'),
-              onTap: () {
-                _setLocale(context, const Locale('en'));
-                Navigator.of(ctx).pop();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.check, color: Colors.transparent),
-              title: const Text('Русский'),
-              onTap: () {
-                _setLocale(context, const Locale('ru'));
-                Navigator.of(ctx).pop();
-              },
-            ),
-            const SizedBox(height: 8),
-          ],
+    return Column(
+      children: [
+        ListTile(
+          dense: true,
+          leading: Icon(Icons.language, color: colorScheme.primary, size: 20),
+          title: const Text('Language', style: TextStyle(fontSize: 14)),
+          trailing: const Icon(Icons.chevron_right, size: 18),
+          onTap: () => context.push('/settings'),
         ),
-      ),
-    );
-  }
-
-  void _setLocale(BuildContext context, Locale locale) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Language set to ${locale.languageCode}')),
-    );
-  }
-
-  void _showAboutDialog(BuildContext context) {
-    showAboutDialog(
-      context: context,
-      applicationName: 'IDLE',
-      applicationVersion: '0.2.0',
-      applicationLegalese: '© 2026 IDLE Team',
+        ListTile(
+          dense: true,
+          leading:
+              Icon(Icons.palette_outlined, color: colorScheme.primary, size: 20),
+          title: const Text('Personalization', style: TextStyle(fontSize: 14)),
+          trailing: const Icon(Icons.chevron_right, size: 18),
+          onTap: () => context.push('/settings'),
+        ),
+        ListTile(
+          dense: true,
+          leading: Icon(Icons.developer_mode, color: colorScheme.primary, size: 20),
+          title: const Text('Developer', style: TextStyle(fontSize: 14)),
+          trailing: const Icon(Icons.chevron_right, size: 18),
+          onTap: () => context.push('/settings'),
+        ),
+      ],
     );
   }
 }

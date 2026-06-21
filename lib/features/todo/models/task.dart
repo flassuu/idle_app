@@ -1,6 +1,8 @@
 enum Priority { low, medium, high }
 
 class Task {
+  static const _sentinel = Object();
+
   final String id;
   final String title;
   final String? description;
@@ -40,11 +42,11 @@ class Task {
     String? categoryId,
     DateTime? createdAt,
     DateTime? updatedAt,
-    DateTime? dueDate,
+    Object? dueDate = _sentinel,
     bool? isRecurring,
-    String? recurringRule,
+    Object? recurringRule = _sentinel,
     bool? isFromHabit,
-    String? habitId,
+    Object? habitId = _sentinel,
   }) {
     return Task(
       id: id ?? this.id,
@@ -55,11 +57,11 @@ class Task {
       categoryId: categoryId ?? this.categoryId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
-      dueDate: dueDate ?? this.dueDate,
+      dueDate: dueDate == _sentinel ? this.dueDate : dueDate as DateTime?,
       isRecurring: isRecurring ?? this.isRecurring,
-      recurringRule: recurringRule ?? this.recurringRule,
+      recurringRule: recurringRule == _sentinel ? this.recurringRule : recurringRule as String?,
       isFromHabit: isFromHabit ?? this.isFromHabit,
-      habitId: habitId ?? this.habitId,
+      habitId: habitId == _sentinel ? this.habitId : habitId as String?,
     );
   }
 
