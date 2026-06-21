@@ -338,14 +338,40 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 Text('Scale: ${selectedScale.toStringAsFixed(1)}×',
                     style: Theme.of(context).textTheme.labelLarge),
                 const SizedBox(height: 4),
-                Slider(
-                  value: selectedScale,
-                  min: 0.5,
-                  max: 2.0,
-                  divisions: 6,
-                  label: '${selectedScale.toStringAsFixed(2)}×',
-                  onChanged: (v) =>
-                      setSheetState(() => selectedScale = v),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Text('1×'),
+                        Expanded(
+                          child: Slider(
+                            value: selectedScale,
+                            min: 1.0,
+                            max: 2.0,
+                            divisions: 1,
+                            onChanged: (v) => setSheetState(
+                                () => selectedScale = v),
+                          ),
+                        ),
+                        const Text('2×'),
+                      ],
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 24),
+                      child: Text(
+                        selectedScale == 1.0
+                            ? 'Compact: all in one row'
+                            : 'Large: multi-row layout',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodySmall
+                            ?.copyWith(
+                                color: colorScheme
+                                    .onSurfaceVariant),
+                      ),
+                    ),
+                  ],
                 ),
                 // Habit view mode (only for habits tile)
                 if (section == DashboardSection.habits) ...[
@@ -842,50 +868,103 @@ class _RowModeHabit extends ConsumerWidget {
       padding: EdgeInsets.only(bottom: 6 * scale),
       child: GestureDetector(
         onTap: () => context.push('/habits/${habit.id}'),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              Container(
-                width: 28 * scale,
-                height: 28 * scale,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Icon(_habitIcon(habit.icon ?? 'favorite'),
-                    color: color, size: 16 * scale),
+        child: scale <= 1.5
+            ? Row(
+                children: [
+                  Container(
+                    width: 28 * scale,
+                    height: 28 * scale,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Icon(_habitIcon(habit.icon ?? 'favorite'),
+                        color: color, size: 16 * scale),
+                  ),
+                  SizedBox(width: 8 * scale),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: 150 * scale),
+                    child: Text(habit.name,
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(fontSize: 15 * scale),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                  ),
+                  SizedBox(width: 6 * scale),
+                  _StreakBadge(
+                      streak: streak,
+                      todayDone: todayDone,
+                      scale: scale),
+                  SizedBox(width: 6 * scale),
+                  _WeekSquares(
+                    completedDates: completedDates,
+                    color: color,
+                    now: now,
+                    habitId: habit.id,
+                    scale: scale,
+                    weekStart: weekStart,
+                  ),
+                  SizedBox(width: 6 * scale),
+                  _MarkButton(habitId: habit.id, scale: scale),
+                ],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 28 * scale,
+                        height: 28 * scale,
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Icon(
+                            _habitIcon(habit.icon ?? 'favorite'),
+                            color: color,
+                            size: 16 * scale),
+                      ),
+                      SizedBox(width: 8 * scale),
+                      Expanded(
+                        child: Text(habit.name,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(fontSize: 15 * scale),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
+                      ),
+                      SizedBox(width: 6 * scale),
+                      _StreakBadge(
+                          streak: streak,
+                          todayDone: todayDone,
+                          scale: scale),
+                    ],
+                  ),
+                  SizedBox(height: 6 * scale),
+                  Center(
+                    child: _WeekSquares(
+                      completedDates: completedDates,
+                      color: color,
+                      now: now,
+                      habitId: habit.id,
+                      scale: scale,
+                      weekStart: weekStart,
+                    ),
+                  ),
+                  SizedBox(height: 6 * scale),
+                  Row(
+                    children: [
+                      const Expanded(child: SizedBox()),
+                      _MarkButton(habitId: habit.id, scale: scale),
+                      const Expanded(child: SizedBox()),
+                    ],
+                  ),
+                ],
               ),
-              SizedBox(width: 8 * scale),
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: 150 * scale),
-                child: Text(habit.name,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyMedium
-                        ?.copyWith(fontSize: 15 * scale),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis),
-              ),
-              SizedBox(width: 6 * scale),
-              _StreakBadge(
-                  streak: streak,
-                  todayDone: todayDone,
-                  scale: scale),
-              SizedBox(width: 6 * scale),
-              _WeekSquares(
-                completedDates: completedDates,
-                color: color,
-                now: now,
-                habitId: habit.id,
-                scale: scale,
-                weekStart: weekStart,
-              ),
-              SizedBox(width: 6 * scale),
-              _MarkButton(habitId: habit.id, scale: scale),
-            ],
-          ),
-        ),
       ),
     );
   }
