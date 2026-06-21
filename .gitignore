@@ -39,7 +39,18 @@ app.*.symbols
 # Obfuscation related
 app.*.map.json
 
+# Project tracking
+PROGRESS.md
+
+# Documentation symlink → Obsidian vault (external)
+# docs/ is a symlink to /path/to/obsidian-vault/05 - Projects/201_IDLE/
+# The actual .md files live in the Obsidian vault, not in this repo.
+# If you need docs locally, create the docs/ directory manually and
+# copy or symlink the project documentation there.
+docs/
+
 # Android Studio will place build artifacts here
 /android/app/debug
 /android/app/profile
 /android/app/release
+android/build/
