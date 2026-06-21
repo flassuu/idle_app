@@ -70,7 +70,26 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ],
       ),
       body: sections.isEmpty
-          ? _emptyState(colorScheme)
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.widgets_outlined,
+                      size: 64,
+                      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3)),
+                  const SizedBox(height: 12),
+                  Text('No widgets',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: colorScheme.onSurfaceVariant)),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () => _showAddSheet(context),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add widget'),
+                  ),
+                ],
+              ),
+            )
           : Stack(
               children: [
                 ReorderableListView.builder(
@@ -120,25 +139,40 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
-  Widget _emptyState(ColorScheme colorScheme) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.widgets_outlined,
-              size: 64,
-              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3)),
-          const SizedBox(height: 12),
-          Text('No widgets',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 8),
-          Text('Tap + to add widgets',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6))),
-        ],
+  void _showAddSheet(BuildContext context) {
+    final available = ref.read(dashboardSectionsProvider.notifier).available;
+    if (available.isEmpty) return;
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text('Add widget',
+                  style: Theme.of(context).textTheme.titleMedium),
+            ),
+            ...available.map((s) => ListTile(
+                  leading: Icon(s.icon),
+                  title: Text(_title(s)),
+                  onTap: () {
+                    ref.read(dashboardSectionsProvider.notifier).add(s);
+                    Navigator.of(ctx).pop();
+                  },
+                )),
+            const SizedBox(height: 8),
+          ],
+        ),
       ),
     );
+  }
+
+  String _title(DashboardSection s) {
+    return switch (s) {
+      DashboardSection.tasks => 'Tasks',
+      DashboardSection.habits => 'Habits',
+    };
   }
 }
 
@@ -177,7 +211,9 @@ class _DashboardSectionWrapper extends StatelessWidget {
                   child: Row(
                     children: [
                       ReorderableDragStartListener(
-                        index: ref.read(dashboardSectionsProvider).indexOf(section),
+                        index: ref
+                            .read(dashboardSectionsProvider)
+                            .indexOf(section),
                         child: Padding(
                           padding: const EdgeInsets.all(8),
                           child: Icon(Icons.drag_handle,
@@ -185,13 +221,15 @@ class _DashboardSectionWrapper extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Icon(section.icon, size: 18, color: colorScheme.primary),
+                      Icon(section.icon,
+                          size: 18, color: colorScheme.primary),
                       const SizedBox(width: 8),
                       Text(_sectionTitle(section),
                           style: Theme.of(context).textTheme.titleSmall),
                       const Spacer(),
                       IconButton(
-                        icon: Icon(Icons.close, size: 18,
+                        icon: Icon(Icons.close,
+                            size: 18,
                             color: colorScheme.onSurfaceVariant),
                         onPressed: onDelete,
                       ),
@@ -199,7 +237,8 @@ class _DashboardSectionWrapper extends StatelessWidget {
                   ),
                 ),
               Padding(
-                padding: EdgeInsets.fromLTRB(12, editMode ? 0 : 12, 12, 12),
+                padding:
+                    EdgeInsets.fromLTRB(12, editMode ? 0 : 12, 12, 12),
                 child: _buildContent(context),
               ),
             ],
@@ -231,7 +270,8 @@ class _AddWidgetButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final available = ref.watch(dashboardSectionsProvider.notifier).available;
+    final available =
+        ref.watch(dashboardSectionsProvider.notifier).available;
     if (available.isEmpty) return const SizedBox.shrink();
 
     return Center(
@@ -244,7 +284,8 @@ class _AddWidgetButton extends StatelessWidget {
   }
 
   void _showAddSheet(BuildContext context) {
-    final available = ref.read(dashboardSectionsProvider.notifier).available;
+    final available =
+        ref.read(dashboardSectionsProvider.notifier).available;
     showModalBottomSheet(
       context: context,
       builder: (ctx) => SafeArea(
@@ -311,11 +352,13 @@ class _TodayTasksSection extends ConsumerWidget {
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(l10n.noTasks,
-                    style: TextStyle(color: colorScheme.onSurfaceVariant)),
+                    style:
+                        TextStyle(color: colorScheme.onSurfaceVariant)),
               );
             }
 
-            final completed = todayTasks.where((t) => t.isCompleted).length;
+            final completed =
+                todayTasks.where((t) => t.isCompleted).length;
             return Column(
               children: [
                 LinearProgressIndicator(
@@ -361,7 +404,8 @@ class _DashboardTaskTile extends ConsumerWidget {
             width: 24,
             child: Checkbox(
               value: task.isCompleted,
-              onChanged: (_) => ref.read(taskActionsProvider).toggle(task.id),
+              onChanged: (_) =>
+                  ref.read(taskActionsProvider).toggle(task.id),
             ),
           ),
           const SizedBox(width: 12),
@@ -369,8 +413,9 @@ class _DashboardTaskTile extends ConsumerWidget {
             child: Text(
               task.title,
               style: TextStyle(
-                decoration:
-                    task.isCompleted ? TextDecoration.lineThrough : null,
+                decoration: task.isCompleted
+                    ? TextDecoration.lineThrough
+                    : null,
                 color: task.isCompleted
                     ? colorScheme.onSurfaceVariant
                     : colorScheme.onSurface,
@@ -405,14 +450,26 @@ class _HabitsSection extends ConsumerWidget {
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text('No habits yet',
-                    style: TextStyle(color: colorScheme.onSurfaceVariant)),
+                    style:
+                        TextStyle(color: colorScheme.onSurfaceVariant)),
               );
             }
 
-            return Column(
-              children: habits
-                  .map((h) => _DashboardHabitTile(habit: h, now: now, ref: ref))
-                  .toList(),
+            return LayoutBuilder(
+              builder: (_, constraints) {
+                final tileWidth = (constraints.maxWidth - 8) / 2;
+                return Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: habits
+                      .map((h) => SizedBox(
+                            width: tileWidth,
+                            child: _DashboardHabitTile(
+                                habit: h, now: now, ref: ref),
+                          ))
+                      .toList(),
+                );
+              },
             );
           },
           error: (e, _) => Text('Error: $e'),
@@ -443,83 +500,93 @@ class _DashboardHabitTile extends ConsumerWidget {
     final logs = ref.watch(habitLogsProvider(habit.id)).valueOrNull ?? [];
     final completedDates = HabitRepository.completedDates(logs);
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Card(
-        color: colorScheme.surfaceContainerLow,
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            children: [
-              Row(
-                children: [
+    return Card(
+      color: colorScheme.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Icon(_iconData(habit.icon ?? 'favorite'),
+                      color: color, size: 14),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(habit.name,
+                      style: Theme.of(context).textTheme.labelSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis),
+                ),
+                if (streak > 0)
                   Container(
-                    width: 28,
-                    height: 28,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                     decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: streak >= 7
+                            ? Colors.deepOrange.withValues(alpha: 0.5)
+                            : Colors.orange.withValues(alpha: 0.5),
+                      ),
                     ),
-                    child: Icon(_iconData(habit.icon ?? 'favorite'),
-                        color: color, size: 16),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(habit.name,
-                        style: Theme.of(context).textTheme.labelMedium,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis),
-                  ),
-                  if (streak > 0)
-                    Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.local_fire_department,
-                            size: 14,
+                            size: 10,
                             color: streak >= 7
                                 ? Colors.deepOrange
                                 : Colors.orange),
-                        const SizedBox(width: 2),
+                        const SizedBox(width: 1),
                         Text('$streak',
                             style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 9,
                                 fontWeight: FontWeight.w600,
                                 color: streak >= 7
                                     ? Colors.deepOrange
                                     : Colors.orange)),
                       ],
                     ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              WeekRow(
-                completedDates: completedDates,
-                color: color,
-                now: now,
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                height: 30,
-                child: FilledButton.tonal(
-                  onPressed: () =>
-                      ref.read(habitActionsProvider).toggleToday(habit.id),
-                  style: FilledButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    backgroundColor: isCompleted
-                        ? Colors.green.withValues(alpha: 0.15)
-                        : null,
                   ),
-                  child: Text(
-                    isCompleted ? 'Done' : 'Mark done',
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: isCompleted ? Colors.green : null),
-                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            WeekRow(
+              completedDates: completedDates,
+              color: color,
+              now: now,
+            ),
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
+              height: 26,
+              child: FilledButton.tonal(
+                onPressed: () =>
+                    ref.read(habitToggleTodayProvider)(habit.id),
+                style: FilledButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  backgroundColor: isCompleted
+                      ? Colors.green.withValues(alpha: 0.15)
+                      : null,
+                ),
+                child: Text(
+                  isCompleted ? 'Done' : 'Mark done',
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isCompleted ? Colors.green : null),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

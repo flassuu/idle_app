@@ -41,3 +41,9 @@ final habitTodayStatusProvider = Provider.family<bool, String>((ref, habitId) {
       l.date.month == todayDate.month &&
       l.date.day == todayDate.day);
 });
+
+final habitToggleTodayProvider = Provider<Future<void> Function(String)>((ref) {
+  final repo = ref.watch(habitRepositoryProvider);
+  final now = ref.watch(appClockNowProvider);
+  return (habitId) => repo.toggleDate(habitId, now);
+});

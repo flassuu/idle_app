@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/settings/app_clock.dart';
 import '../models/habit.dart';
 import '../providers/habit_providers.dart';
 import '../repository/habit_repository.dart';
-import '../widgets/habit_heatmap.dart';
+import '../widgets/month_grid.dart';
 
 class HabitDetailScreen extends ConsumerStatefulWidget {
   final String id;
@@ -17,8 +18,9 @@ class HabitDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
+  late DateTime _viewMonth;
   late TextEditingController _nameController;
-  late TextEditingController _descController;
+  late TextEditingController _notesController;
   int _color = 0xFF7C4DFF;
   String _icon = 'favorite';
   bool _isEditing = false;
@@ -27,39 +29,38 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
   @override
   void initState() {
     super.initState();
+    final now = ref.read(appClockNowProvider);
+    _viewMonth = DateTime(now.year, now.month, 1);
     _nameController = TextEditingController();
-    _descController = TextEditingController();
+    _notesController = TextEditingController();
   }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _descController.dispose();
+    _notesController.dispose();
     super.dispose();
   }
 
   void _initFromHabit(Habit habit) {
     if (_initialized) return;
     _nameController.text = habit.name;
-    _descController.text = habit.description ?? '';
+    _notesController.text = habit.description ?? '';
     _color = habit.color;
     _icon = habit.icon ?? 'favorite';
     _initialized = true;
   }
 
   Future<void> _save() async {
-    final habitAsync = ref.read(habitProvider(widget.id));
-    final habit = habitAsync.valueOrNull;
+    final habit = ref.read(habitProvider(widget.id)).valueOrNull;
     if (habit == null) return;
-
     final name = _nameController.text.trim();
     if (name.isEmpty) return;
-
     await ref.read(habitActionsProvider).update(habit.copyWith(
           name: name,
-          description: _descController.text.trim().isEmpty
+          description: _notesController.text.trim().isEmpty
               ? null
-              : _descController.text.trim(),
+              : _notesController.text.trim(),
           color: _color,
           icon: _icon,
           updatedAt: DateTime.now(),
@@ -91,6 +92,10 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     final logsAsync = ref.watch(habitLogsProvider(widget.id));
     final streak = ref.watch(habitStreakProvider(widget.id));
     final colorScheme = Theme.of(context).colorScheme;
+    const monthNames = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
 
     return habitAsync.when(
       data: (habit) {
@@ -102,10 +107,38 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
         }
 
         _initFromHabit(habit);
+        final allLogs = logsAsync.valueOrNull ?? [];
+        final now = ref.watch(appClockNowProvider);
+
+        // Stats
+        final monthLogs = allLogs
+            .where((l) =>
+                l.date.year == _viewMonth.year &&
+                l.date.month == _viewMonth.month)
+            .toList();
+        final completedDates = HabitRepository.completedDates(monthLogs);
+        final daysInMonth =
+            DateTime(_viewMonth.year, _viewMonth.month + 1, 0).day;
+        final isCurrentMonth =
+            _viewMonth.year == now.year && _viewMonth.month == now.month;
+        final passedDays = isCurrentMonth ? now.day : daysInMonth;
+        final completionRate =
+            passedDays > 0 ? (monthLogs.length / passedDays).clamp(0.0, 1.0) : 0.0;
+
+        // This week count
+        final weekday = now.weekday;
+        final monday = now.subtract(Duration(days: weekday - 1));
+        final todayDate = DateTime(now.year, now.month, now.day);
+        final thisWeekCount = allLogs.where((l) {
+          final d = DateTime(l.date.year, l.date.month, l.date.day);
+          return !d.isBefore(monday) && !d.isAfter(todayDate);
+        }).length;
+
+        final color = habit.colorValue;
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(habit.name),
+            title: Text(_isEditing ? 'Edit Habit' : habit.name),
             actions: [
               if (_isEditing)
                 IconButton(
@@ -120,7 +153,9 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
               IconButton(
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () async {
-                  await ref.read(habitActionsProvider).delete(widget.id);
+                  await ref
+                      .read(habitActionsProvider)
+                      .delete(widget.id);
                   if (context.mounted) context.pop();
                 },
               ),
@@ -129,205 +164,194 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
           body: ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              // Header
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          color: habit.colorValue.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Icon(_iconData(habit.icon ?? 'favorite'),
-                            color: habit.colorValue, size: 32),
-                      ),
-                      const SizedBox(height: 12),
-                      if (_isEditing)
-                        TextField(
-                          controller: _nameController,
-                          style: Theme.of(context).textTheme.titleLarge,
-                          textAlign: TextAlign.center,
-                          decoration: const InputDecoration(
-                            border: OutlineInputBorder(),
-                            isDense: true,
-                          ),
-                        )
-                      else
-                        Text(habit.name,
-                            style: Theme.of(context).textTheme.titleLarge),
-                      const SizedBox(height: 4),
-                      Text(
-                        switch (habit.frequencyType) {
-                          FrequencyType.daily => 'Daily',
-                          FrequencyType.weekly => 'Weekly',
-                          FrequencyType.custom => 'Custom',
-                        },
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
+                  child: _isEditing
+                      ? _editHeader(habit, colorScheme)
+                      : _viewHeader(habit, colorScheme),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
 
-              // Streak + Heatmap
-              if (!_isEditing && streak > 0)
+              if (!_isEditing) ...[
+                // Stats
                 Card(
                   child: Padding(
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Text('Statistics',
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelLarge),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
-                            Icon(
-                              Icons.local_fire_department,
-                              size: 20,
-                              color: streak >= 7
-                                  ? Colors.deepOrange
-                                  : Colors.orange,
+                            _statItem(Icons.check_circle_outline,
+                                '${monthLogs.length}', 'this month'),
+                            const SizedBox(width: 16),
+                            _statItem(Icons.calendar_view_week,
+                                '$thisWeekCount', 'this week'),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            _statItem(Icons.trending_up,
+                                '${(completionRate * 100).round()}%',
+                                'completion'),
+                            const SizedBox(width: 16),
+                            _statItem(Icons.local_fire_department,
+                                '$streak', 'day streak'),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Month navigation + grid
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment:
+                              MainAxisAlignment.spaceBetween,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.chevron_left),
+                              onPressed: () => setState(() =>
+                                  _viewMonth = DateTime(
+                                      _viewMonth.year,
+                                      _viewMonth.month - 1,
+                                      1)),
                             ),
-                            const SizedBox(width: 6),
                             Text(
-                              '$streak-day streak',
-                              style:
-                                  Theme.of(context).textTheme.titleMedium,
+                              '${monthNames[_viewMonth.month - 1]} ${_viewMonth.year}',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleSmall,
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.chevron_right),
+                              onPressed: () => setState(() =>
+                                  _viewMonth = DateTime(
+                                      _viewMonth.year,
+                                      _viewMonth.month + 1,
+                                      1)),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 12),
-                        HabitHeatmap(
-                          completedDates:
-                              HabitRepository.completedDates(
-                                  logsAsync.valueOrNull ?? []),
-                          habitColor: habit.colorValue,
+                        const SizedBox(height: 4),
+                        MonthGrid(
+                          habitId: widget.id,
+                          completedDates: completedDates,
+                          color: color,
+                          now: now,
+                          viewMonth: _viewMonth,
                         ),
                       ],
                     ),
                   ),
                 ),
-              const SizedBox(height: 16),
+                const SizedBox(height: 12),
 
-              // Description
-              if (_isEditing) ...[
-                TextField(
-                  controller: _descController,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Description',
-                    border: OutlineInputBorder(),
-                    hintText: 'Add description...',
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Text('Color', style: Theme.of(context).textTheme.labelLarge),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    0xFF7C4DFF, 0xFFFF5252, 0xFF4CAF50, 0xFF2196F3,
-                    0xFFFF9800, 0xFF9C27B0, 0xFF00BCD4, 0xFF795548,
-                    0xFF607D8B,
-                  ]
-                      .map((c) => GestureDetector(
-                            onTap: () => setState(() => _color = c),
-                            child: Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: Color(c),
-                                shape: BoxShape.circle,
-                                border: _color == c
-                                    ? Border.all(color: Colors.white, width: 3)
-                                    : null,
-                                boxShadow: _color == c
-                                    ? [
-                                        BoxShadow(
-                                          color: Color(c).withValues(alpha: 0.5),
-                                          blurRadius: 8,
-                                        )
-                                      ]
-                                    : null,
-                              ),
-                            ),
-                          ))
-                      .toList(),
-                ),
-                const SizedBox(height: 16),
-                Text('Icon', style: Theme.of(context).textTheme.labelLarge),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    'favorite', 'thumb_up', 'star', 'bolt',
-                    'directions_run', 'menu_book', 'water_drop',
-                    'bedtime', 'coffee', 'fitness_center',
-                    'self_improvement', 'health_and_safety',
-                  ]
-                      .map((icon) => ChoiceChip(
-                            label: Icon(_iconData(icon), size: 20),
-                            selected: _icon == icon,
-                            onSelected: (_) =>
-                                setState(() => _icon = icon),
-                          ))
-                      .toList(),
-                ),
-              ],
-
-              if (!_isEditing && (habit.description?.isNotEmpty ?? false)) ...[
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Description',
-                            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                                color: colorScheme.onSurfaceVariant)),
-                        const SizedBox(height: 8),
-                        Text(habit.description!),
-                      ],
+                // Notes
+                if (habit.description?.isNotEmpty ?? false)
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Notes',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelMedium
+                                  ?.copyWith(
+                                      color:
+                                          colorScheme.onSurfaceVariant)),
+                          const SizedBox(height: 8),
+                          Text(habit.description!),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                if (habit.description?.isNotEmpty ?? false)
+                  const SizedBox(height: 12),
 
-              const SizedBox(height: 24),
-              Text('History', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              logsAsync.when(
-                data: (logs) {
-                  if (logs.isEmpty) {
-                    return Text('No entries yet',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant));
-                  }
-                  return Column(
-                    children: logs.take(30).map((log) {
-                      return ListTile(
+                // Archive toggle
+                Card(
+                  child: SwitchListTile(
+                    secondary: Icon(
+                        habit.isActive
+                            ? Icons.archive_outlined
+                            : Icons.unarchive,
+                        color: colorScheme.primary),
+                    title: Text(habit.isActive
+                        ? 'Archive habit'
+                        : 'Activate habit'),
+                    subtitle: Text(habit.isActive
+                        ? 'Hide from main list'
+                        : 'Show in main list'),
+                    value: !habit.isActive,
+                    onChanged: (v) async {
+                      await ref
+                          .read(habitActionsProvider)
+                          .update(habit.copyWith(
+                            isActive: !habit.isActive,
+                            updatedAt: DateTime.now(),
+                          ));
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Log history
+                Text('History',
+                    style:
+                        Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                ...allLogs.reversed.take(30).map(
+                      (log) => ListTile(
                         dense: true,
                         leading: Icon(Icons.check_circle,
                             color: Colors.green, size: 20),
                         title: Text(
                             '${log.date.day}.${log.date.month}.${log.date.year}'),
                         trailing: Text(
-                            '${log.completedAt.hour}:${log.completedAt.minute.toString().padLeft(2, '0')}',
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodySmall
-                                ?.copyWith(color: colorScheme.onSurfaceVariant)),
-                      );
-                    }).toList(),
-                  );
-                },
-                error: (e, _) => Text('Error: $e'),
-                loading: () => const LinearProgressIndicator(),
-              ),
+                          '${log.completedAt.hour}:${log.completedAt.minute.toString().padLeft(2, '0')}',
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(
+                                  color:
+                                      colorScheme.onSurfaceVariant),
+                        ),
+                      ),
+                    ),
+              ],
+
+              if (_isEditing) ...[
+                // Notes field
+                TextField(
+                  controller: _notesController,
+                  maxLines: 5,
+                  decoration: const InputDecoration(
+                    labelText: 'Notes',
+                    border: OutlineInputBorder(),
+                    hintText: 'Add notes...',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                _editSettings(habit, colorScheme),
+              ],
             ],
           ),
         );
@@ -336,6 +360,153 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
           Scaffold(appBar: AppBar(), body: Center(child: Text('Error: $e'))),
       loading: () => const Scaffold(
           body: Center(child: CircularProgressIndicator())),
+    );
+  }
+
+  Widget _viewHeader(Habit habit, ColorScheme colorScheme) {
+    return Column(
+      children: [
+        Container(
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(
+            color: habit.colorValue.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Icon(_iconData(habit.icon ?? 'favorite'),
+              color: habit.colorValue, size: 32),
+        ),
+        const SizedBox(height: 12),
+        Text(habit.name,
+            style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 4),
+        Text(
+          switch (habit.frequencyType) {
+            FrequencyType.daily => 'Daily',
+            FrequencyType.weekly => 'Weekly',
+            FrequencyType.custom => 'Custom',
+          },
+          style: Theme.of(context)
+              .textTheme
+              .bodySmall
+              ?.copyWith(color: colorScheme.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+
+  Widget _editHeader(Habit habit, ColorScheme colorScheme) {
+    return Column(
+      children: [
+        TextField(
+          controller: _nameController,
+          style: Theme.of(context).textTheme.titleLarge,
+          textAlign: TextAlign.center,
+          decoration: const InputDecoration(
+            border: OutlineInputBorder(),
+            isDense: true,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          switch (habit.frequencyType) {
+            FrequencyType.daily => 'Daily',
+            FrequencyType.weekly => 'Weekly',
+            FrequencyType.custom => 'Custom',
+          },
+          style: Theme.of(context)
+              .textTheme
+              .bodySmall
+              ?.copyWith(color: colorScheme.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+
+  Widget _editSettings(Habit habit, ColorScheme colorScheme) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Color',
+            style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          children: [
+            0xFF7C4DFF, 0xFFFF5252, 0xFF4CAF50, 0xFF2196F3,
+            0xFFFF9800, 0xFF9C27B0, 0xFF00BCD4, 0xFF795548,
+            0xFF607D8B,
+          ]
+              .map((c) => GestureDetector(
+                    onTap: () => setState(() => _color = c),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: Color(c),
+                        shape: BoxShape.circle,
+                        border: _color == c
+                            ? Border.all(
+                                color: Colors.white, width: 3)
+                            : null,
+                        boxShadow: _color == c
+                            ? [
+                                BoxShadow(
+                                  color: Color(c)
+                                      .withValues(alpha: 0.5),
+                                  blurRadius: 8,
+                                )
+                              ]
+                            : null,
+                      ),
+                    ),
+                  ))
+              .toList(),
+        ),
+        const SizedBox(height: 16),
+        Text('Icon',
+            style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            'favorite', 'thumb_up', 'star', 'bolt',
+            'directions_run', 'menu_book', 'water_drop',
+            'bedtime', 'coffee', 'fitness_center',
+            'self_improvement', 'health_and_safety',
+          ]
+              .map((icon) => ChoiceChip(
+                    label: Icon(_iconData(icon), size: 20),
+                    selected: _icon == icon,
+                    onSelected: (_) =>
+                        setState(() => _icon = icon),
+                  ))
+              .toList(),
+        ),
+      ],
+    );
+  }
+
+  Widget _statItem(IconData icon, String value, String label) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 14, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 4),
+              Text(value,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold)),
+            ],
+          ),
+          Text(label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        ],
+      ),
     );
   }
 }

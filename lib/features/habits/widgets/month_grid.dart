@@ -8,6 +8,7 @@ class MonthGrid extends ConsumerWidget {
   final Set<DateTime> completedDates;
   final Color color;
   final DateTime now;
+  final DateTime? viewMonth;
 
   const MonthGrid({
     super.key,
@@ -15,13 +16,15 @@ class MonthGrid extends ConsumerWidget {
     required this.completedDates,
     required this.color,
     required this.now,
+    this.viewMonth,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
-    final firstOfMonth = DateTime(now.year, now.month, 1);
-    final lastOfMonth = DateTime(now.year, now.month + 1, 0);
+    final month = viewMonth ?? now;
+    final firstOfMonth = DateTime(month.year, month.month, 1);
+    final lastOfMonth = DateTime(month.year, month.month + 1, 0);
     final startWeekday = firstOfMonth.weekday; // 1=Mon..7=Sun
     final daysInMonth = lastOfMonth.day;
 
@@ -55,7 +58,7 @@ class MonthGrid extends ConsumerWidget {
                 if (dayNum < 1 || dayNum > daysInMonth) {
                   return const SizedBox(width: 28, height: 28);
                 }
-                final date = DateTime(now.year, now.month, dayNum);
+                final date = DateTime(month.year, month.month, dayNum);
                 final isCompleted = completedDates.contains(date);
                 final isPast = date.isBefore(now) || date == now;
                 final isFuture = date.isAfter(now);

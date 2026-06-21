@@ -10,6 +10,8 @@ const fontChoices = [
   FontChoice('System', 'sans-serif'),
   FontChoice('Serif', 'serif'),
   FontChoice('Monospace', 'monospace'),
+  FontChoice('Light', 'sans-serif-light'),
+  FontChoice('Condensed', 'sans-serif-condensed'),
 ];
 
 class FontSettings {
