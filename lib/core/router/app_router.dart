@@ -62,13 +62,8 @@ class _MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<_MainShell> {
-  static const _dragSensitivity = 4.0;
-
   late final PageController _pageController;
   int _currentIndex = 2;
-  int? _bodyDragPointer;
-  double _bodyDragStartX = 0;
-  bool _bodyIsDragging = false;
 
   @override
   void initState() {
@@ -86,66 +81,6 @@ class _MainShellState extends State<_MainShell> {
     );
   }
 
-  void _onBodyPointerDown(PointerDownEvent event) {
-    if (ShellController.anyTileDragging) return;
-    _bodyDragPointer = event.pointer;
-    _bodyDragStartX = event.position.dx;
-    _bodyIsDragging = false;
-  }
-
-  void _onBodyPointerMove(PointerMoveEvent event) {
-    if (event.pointer != _bodyDragPointer || ShellController.anyTileDragging) return;
-    final dx = event.position.dx - _bodyDragStartX;
-    if (!_bodyIsDragging && dx.abs() > 20) {
-      _bodyIsDragging = true;
-    }
-    if (_bodyIsDragging) {
-      final newOffset = (_pageController.offset - dx * _dragSensitivity)
-          .clamp(0.0, _pageController.position.maxScrollExtent);
-      _pageController.jumpTo(newOffset);
-      _bodyDragStartX = event.position.dx;
-    }
-  }
-
-  void _onBodyPointerUp(PointerUpEvent event) {
-    if (event.pointer != _bodyDragPointer) return;
-    _finishBodyDrag();
-  }
-
-  void _onBodyPointerCancel(PointerCancelEvent event) {
-    if (event.pointer != _bodyDragPointer) return;
-    _finishBodyDrag();
-  }
-
-  void _finishBodyDrag() {
-    if (_bodyIsDragging) {
-      final page = _pageController.page!.round().clamp(0, 4);
-      _pageController.animateToPage(
-        page,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-      );
-    }
-    _bodyDragPointer = null;
-    _bodyIsDragging = false;
-  }
-
-  void _onNavDragUpdate(DragUpdateDetails details) {
-    final newOffset = (_pageController.offset -
-            details.delta.dx * _dragSensitivity)
-        .clamp(0.0, _pageController.position.maxScrollExtent);
-    _pageController.jumpTo(newOffset);
-  }
-
-  void _onNavDragEnd(DragEndDetails details) {
-    final page = _pageController.page!.round().clamp(0, 4);
-    _pageController.animateToPage(
-      page,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-    );
-  }
-
   @override
   void dispose() {
     ShellController._goToPage = null;
@@ -156,60 +91,80 @@ class _MainShellState extends State<_MainShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Listener(
-        onPointerDown: _onBodyPointerDown,
-        onPointerMove: _onBodyPointerMove,
-        onPointerUp: _onBodyPointerUp,
-        onPointerCancel: _onBodyPointerCancel,
-        child: PageView(
-          physics: const NeverScrollableScrollPhysics(),
-          controller: _pageController,
-          onPageChanged: (i) => setState(() => _currentIndex = i),
-          children: const [
-            TodoListScreen(),
-            HabitListScreen(),
-            HomeScreen(),
-            _PlaceholderScreen(label: 'Projects'),
-            _PlaceholderScreen(label: 'Stats'),
-          ],
-        ),
+      body: PageView(
+        physics: const _TileAwareScrollPhysics(parent: PageScrollPhysics()),
+        controller: _pageController,
+        onPageChanged: (i) => setState(() => _currentIndex = i),
+        children: const [
+          TodoListScreen(),
+          HabitListScreen(),
+          HomeScreen(),
+          _PlaceholderScreen(label: 'Projects'),
+          _PlaceholderScreen(label: 'Stats'),
+        ],
       ),
-      bottomNavigationBar: GestureDetector(
-        onHorizontalDragUpdate: _onNavDragUpdate,
-        onHorizontalDragEnd: _onNavDragEnd,
-        child: NavigationBar(
-          selectedIndex: _currentIndex,
-          onDestinationSelected: (index) => goToPage(index),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.checklist_outlined),
-              selectedIcon: Icon(Icons.checklist),
-              label: 'Tasks',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.self_improvement_outlined),
-              selectedIcon: Icon(Icons.self_improvement),
-              label: 'Habits',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.grid_view),
-              selectedIcon: Icon(Icons.grid_view),
-              label: 'Home',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.folder_outlined),
-              selectedIcon: Icon(Icons.folder),
-              label: 'Projects',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.bar_chart_outlined),
-              selectedIcon: Icon(Icons.bar_chart),
-              label: 'Stats',
-            ),
-          ],
+      bottomNavigationBar: SizedBox(
+        height: 80,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragEnd: (details) {
+            final velocity = details.primaryVelocity ?? 0;
+            if (velocity < 0 && _currentIndex < 4) {
+              goToPage(_currentIndex + 1);
+            } else if (velocity > 0 && _currentIndex > 0) {
+              goToPage(_currentIndex - 1);
+            }
+          },
+          child: NavigationBar(
+            selectedIndex: _currentIndex,
+            onDestinationSelected: (index) => goToPage(index),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.checklist_outlined),
+                selectedIcon: Icon(Icons.checklist),
+                label: 'Tasks',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.self_improvement_outlined),
+                selectedIcon: Icon(Icons.self_improvement),
+                label: 'Habits',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.grid_view),
+                selectedIcon: Icon(Icons.grid_view),
+                label: 'Home',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.folder_outlined),
+                selectedIcon: Icon(Icons.folder),
+                label: 'Projects',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.bar_chart_outlined),
+                selectedIcon: Icon(Icons.bar_chart),
+                label: 'Stats',
+              ),
+            ],
+          ),
         ),
       ),
     );
+  }
+}
+
+/// Prevents PageView from scrolling when the user's touch is on a swipeable tile.
+class _TileAwareScrollPhysics extends ScrollPhysics {
+  const _TileAwareScrollPhysics({super.parent});
+
+  @override
+  _TileAwareScrollPhysics applyTo(ScrollPhysics? ancestor) {
+    return _TileAwareScrollPhysics(parent: parent?.applyTo(ancestor) ?? ancestor);
+  }
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    if (ShellController.anyTileDragging) return 0;
+    return super.applyPhysicsToUserOffset(position, offset);
   }
 }
 
