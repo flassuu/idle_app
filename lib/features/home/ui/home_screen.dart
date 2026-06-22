@@ -67,18 +67,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           duration: const Duration(seconds: 3),
           behavior: SnackBarBehavior.floating,
           dismissDirection: DismissDirection.horizontal,
-          backgroundColor: colorScheme.primaryContainer,
+          backgroundColor: colorScheme.surfaceContainerHigh,
           elevation: 6,
           action: SnackBarAction(
             label: 'Undo',
-            textColor: colorScheme.onPrimaryContainer,
+            textColor: colorScheme.primary,
             onPressed: () => ref
                 .read(dashboardSectionsProvider.notifier)
                 .insertAt(section, index),
           ),
           content: Text(
             '"$title" removed',
-            style: TextStyle(color: colorScheme.onPrimaryContainer),
+            style: TextStyle(color: colorScheme.onSurface),
           ),
         ),
       );
