@@ -500,9 +500,20 @@ class _SwipeableTileState extends State<_SwipeableTile> {
   double _dragX = 0.0;
   bool _hapticsTriggered = false;
   static const _dismissFraction = 0.22;
+  int? _pointerId;
+  double _startX = 0;
 
-  void _onHorizontalDragUpdate(DragUpdateDetails d) {
-    _dragX += d.delta.dx;
+  void _onPointerDown(PointerDownEvent event) {
+    _pointerId = event.pointer;
+    _startX = event.position.dx;
+    _dragX = 0;
+    ShellController.anyTileDragging = true;
+    setState(() {});
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    if (event.pointer != _pointerId) return;
+    _dragX = event.position.dx - _startX;
     setState(() {});
 
     final width = context.size?.width ?? 400;
@@ -516,9 +527,21 @@ class _SwipeableTileState extends State<_SwipeableTile> {
     }
   }
 
-  void _onHorizontalDragEnd(DragEndDetails d) {
-    final width = context.size?.width ?? 400;
+  void _onPointerUp(PointerUpEvent event) {
+    if (event.pointer != _pointerId) return;
+    _finishDrag();
+  }
+
+  void _onPointerCancel(PointerCancelEvent event) {
+    if (event.pointer != _pointerId) return;
+    _finishDrag();
+  }
+
+  void _finishDrag() {
+    ShellController.anyTileDragging = false;
+    _pointerId = null;
     _hapticsTriggered = false;
+    final width = context.size?.width ?? 400;
     if (_dragX.abs() > width * _dismissFraction) {
       if (_dragX < 0) {
         widget.onDelete();
@@ -539,12 +562,10 @@ class _SwipeableTileState extends State<_SwipeableTile> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: Listener(
-          onPointerDown: (_) => ShellController.anyTileDragging = true,
-          onPointerUp: (_) => ShellController.anyTileDragging = false,
-          onPointerCancel: (_) => ShellController.anyTileDragging = false,
-          child: GestureDetector(
-          onHorizontalDragUpdate: _onHorizontalDragUpdate,
-          onHorizontalDragEnd: _onHorizontalDragEnd,
+          onPointerDown: _onPointerDown,
+          onPointerMove: _onPointerMove,
+          onPointerUp: _onPointerUp,
+          onPointerCancel: _onPointerCancel,
           child: Stack(
             children: [
               if (_dragX < 0)
@@ -560,7 +581,7 @@ class _SwipeableTileState extends State<_SwipeableTile> {
               if (_dragX > 0)
                 Positioned.fill(
                   child: Container(
-      alignment: Alignment.centerRight,
+                    alignment: Alignment.centerRight,
                     padding: const EdgeInsets.only(left: 20),
                     color: colorScheme.primaryContainer,
                     child: Icon(Icons.settings_outlined,
@@ -574,7 +595,6 @@ class _SwipeableTileState extends State<_SwipeableTile> {
               ),
             ],
           ),
-        ),
         ),
       ),
     );
