@@ -1235,16 +1235,21 @@ class _AutoDismissSnackbar extends StatefulWidget {
 
 class _AutoDismissSnackbarState extends State<_AutoDismissSnackbar>
     with SingleTickerProviderStateMixin {
+  static const _exitOffset = 300.0;
+  static const _threshold = 80.0;
+  static const _entranceY = 80.0;
+
   late final AnimationController _controller;
   bool _dismissed = false;
   double _dragOffset = 0;
+  int _exitSign = -1;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 350),
+      duration: const Duration(milliseconds: 250),
     );
     _controller.addStatusListener((status) {
       if (status == AnimationStatus.dismissed) widget.onDismissed();
@@ -1252,13 +1257,14 @@ class _AutoDismissSnackbarState extends State<_AutoDismissSnackbar>
     _controller.forward();
 
     Future.delayed(widget.duration, () {
-      if (mounted) _dismiss();
+      if (mounted) _dismiss(-1);
     });
   }
 
-  void _dismiss() {
+  void _dismiss(int directionSign) {
     if (_dismissed) return;
     _dismissed = true;
+    _exitSign = directionSign;
     setState(() {});
     _controller.reverse();
   }
@@ -1266,13 +1272,14 @@ class _AutoDismissSnackbarState extends State<_AutoDismissSnackbar>
   void _onDragUpdate(DragUpdateDetails details) {
     if (_dismissed) return;
     setState(() {
-      _dragOffset = (_dragOffset + details.delta.dx).clamp(-300, 0);
+      _dragOffset =
+          (_dragOffset + details.delta.dx).clamp(-_exitOffset, _exitOffset);
     });
   }
 
   void _onDragEnd(DragEndDetails details) {
-    if (_dragOffset < -80) {
-      _dismiss();
+    if (_dragOffset.abs() > _threshold) {
+      _dismiss(_dragOffset.isNegative ? -1 : 1);
     } else {
       setState(() => _dragOffset = 0);
     }
@@ -1287,9 +1294,9 @@ class _AutoDismissSnackbarState extends State<_AutoDismissSnackbar>
   @override
   Widget build(BuildContext context) {
     return Positioned(
-      bottom: 16,
-      left: 16,
-      right: 16,
+      bottom: 8,
+      left: 8,
+      right: 8,
       child: GestureDetector(
         onHorizontalDragUpdate: _onDragUpdate,
         onHorizontalDragEnd: _onDragEnd,
@@ -1298,10 +1305,10 @@ class _AutoDismissSnackbarState extends State<_AutoDismissSnackbar>
           builder: (context, child) {
             final t = _controller.value;
             final x = _dismissed
-                ? _dragOffset + -300 * (1 - t)
+                ? _dragOffset + _exitOffset * _exitSign * (1 - t)
                 : _dragOffset;
             return Transform.translate(
-              offset: Offset(x, _dismissed ? 0 : 100 * (1 - t)),
+              offset: Offset(x, _dismissed ? 0 : _entranceY * (1 - t)),
               child: Opacity(opacity: t, child: child),
             );
           },
@@ -1323,7 +1330,7 @@ class _AutoDismissSnackbarState extends State<_AutoDismissSnackbar>
                       ),
                       onPressed: () {
                         widget.onUndo();
-                        _dismiss();
+                        _dismiss(-1);
                       },
                       child: const Text('Undo'),
                     ),
