@@ -75,8 +75,8 @@ class _MainShellState extends State<_MainShell> {
     if (index == _currentIndex) return;
     _pageController.animateToPage(
       index,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
     );
   }
 
@@ -91,7 +91,6 @@ class _MainShellState extends State<_MainShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: PageView(
-        physics: const NeverScrollableScrollPhysics(),
         controller: _pageController,
         onPageChanged: (i) => setState(() => _currentIndex = i),
         children: const [
@@ -103,13 +102,18 @@ class _MainShellState extends State<_MainShell> {
         ],
       ),
       bottomNavigationBar: GestureDetector(
+        onHorizontalDragUpdate: (details) {
+          final newOffset = (_pageController.offset - details.delta.dx)
+              .clamp(0.0, _pageController.position.maxScrollExtent);
+          _pageController.jumpTo(newOffset);
+        },
         onHorizontalDragEnd: (details) {
-          final velocity = details.primaryVelocity ?? 0;
-          if (velocity < -100 && _currentIndex < 4) {
-            goToPage(_currentIndex + 1);
-          } else if (velocity > 100 && _currentIndex > 0) {
-            goToPage(_currentIndex - 1);
-          }
+          final page = _pageController.page!.round().clamp(0, 4);
+          _pageController.animateToPage(
+            page,
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
+          );
         },
         child: NavigationBar(
           selectedIndex: _currentIndex,
