@@ -519,7 +519,7 @@ class _SwipeableTileState extends State<_SwipeableTile> {
       }
     }
     _dragX = 0.0;
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   @override
