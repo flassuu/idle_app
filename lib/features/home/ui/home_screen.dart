@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,23 +52,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     await Future.delayed(const Duration(milliseconds: 300));
   }
 
-  void _deleteTile(DashboardSection section) {
+  void _deleteTile(
+      DashboardSection section, ScaffoldMessengerState messenger) {
     final sections = ref.read(dashboardSectionsProvider);
     final index = sections.indexOf(section);
     final title = _tileTitle(section);
+    final colorScheme = Theme.of(context).colorScheme;
     ref.read(dashboardSectionsProvider.notifier).remove(section);
     HapticFeedback.mediumImpact();
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 3),
-        content: Text('"$title" removed'),
+        behavior: SnackBarBehavior.floating,
+        dismissDirection: DismissDirection.horizontal,
+        backgroundColor: colorScheme.surfaceContainerHigh,
+        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
         action: SnackBarAction(
           label: 'Undo',
+          textColor: colorScheme.primary,
           onPressed: () => ref
               .read(dashboardSectionsProvider.notifier)
               .insertAt(section, index),
+        ),
+        content: Text(
+          '"$title" removed',
+          style: TextStyle(color: colorScheme.onSurface),
         ),
       ),
     );
@@ -180,12 +191,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                           ),
                         ),
-                        itemBuilder: (_, index) {
+                        itemBuilder: (ctx, index) {
                           final section = sections[index];
                           return _SwipeableTile(
                             key: ValueKey(section),
                             section: section,
-                            onDelete: () => _deleteTile(section),
+                            onDelete: () => _deleteTile(
+                                section, ScaffoldMessenger.of(ctx)),
                             onSettings: () =>
                                 _showTileSettings(section),
                             child: _TileCard(
