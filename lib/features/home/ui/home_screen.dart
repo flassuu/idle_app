@@ -56,32 +56,33 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final sections = ref.read(dashboardSectionsProvider);
     final index = sections.indexOf(section);
     final title = _tileTitle(section);
-    final colorScheme = Theme.of(context).colorScheme;
     ref.read(dashboardSectionsProvider.notifier).remove(section);
     HapticFeedback.mediumImpact();
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..clearSnackBars()
-      ..showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 3),
-          behavior: SnackBarBehavior.floating,
-          dismissDirection: DismissDirection.horizontal,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          elevation: 6,
-          action: SnackBarAction(
-            label: 'Undo',
-            textColor: colorScheme.primary,
-            onPressed: () => ref
-                .read(dashboardSectionsProvider.notifier)
-                .insertAt(section, index),
-          ),
-          content: Text(
-            '"$title" removed',
-            style: TextStyle(color: colorScheme.onSurface),
-          ),
+
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 3),
+        behavior: SnackBarBehavior.floating,
+        dismissDirection: DismissDirection.horizontal,
+        margin: EdgeInsets.only(
+          bottom: MediaQuery.of(context).size.height * 0.1,
+          left: 16,
+          right: 16,
         ),
-      );
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => ref
+              .read(dashboardSectionsProvider.notifier)
+              .insertAt(section, index),
+        ),
+        content: Text('"$title" removed'),
+      ),
+    );
   }
 
   @override
