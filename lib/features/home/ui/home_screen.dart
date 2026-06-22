@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,40 +54,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     await Future.delayed(const Duration(milliseconds: 300));
   }
 
-  void _deleteTile(DashboardSection section, BuildContext tileContext) {
+  void _deleteTile(DashboardSection section) {
     final sections = ref.read(dashboardSectionsProvider);
     final index = sections.indexOf(section);
     final title = _tileTitle(section);
-    final colorScheme = Theme.of(tileContext).colorScheme;
     ref.read(dashboardSectionsProvider.notifier).remove(section);
     HapticFeedback.mediumImpact();
     if (!mounted) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(tileContext).showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 3),
-          behavior: SnackBarBehavior.floating,
-          dismissDirection: DismissDirection.horizontal,
-          backgroundColor: colorScheme.surfaceContainerHigh,
-          elevation: 6,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          action: SnackBarAction(
-            label: 'Undo',
-            textColor: colorScheme.primary,
-            onPressed: () => ref
-                .read(dashboardSectionsProvider.notifier)
-                .insertAt(section, index),
-          ),
-          content: Text(
-            '"$title" removed',
-            style: TextStyle(color: colorScheme.onSurface),
-          ),
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 3),
+        content: Text('"$title" removed'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => ref
+              .read(dashboardSectionsProvider.notifier)
+              .insertAt(section, index),
         ),
-      );
-    });
+      ),
+    );
   }
 
   @override
@@ -192,12 +180,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             ),
                           ),
                         ),
-                        itemBuilder: (ctx, index) {
+                        itemBuilder: (_, index) {
                           final section = sections[index];
                           return _SwipeableTile(
                             key: ValueKey(section),
                             section: section,
-                            onDelete: () => _deleteTile(section, ctx),
+                            onDelete: () => _deleteTile(section),
                             onSettings: () =>
                                 _showTileSettings(section),
                             child: _TileCard(
