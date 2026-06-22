@@ -1032,7 +1032,7 @@ Color _streakColor(int streak, bool todayDone) {
   return Colors.purple;
 }
 
-class _StreakBadge extends StatefulWidget {
+class _StreakBadge extends StatelessWidget {
   final int streak;
   final bool todayDone;
 
@@ -1042,55 +1042,15 @@ class _StreakBadge extends StatefulWidget {
   });
 
   @override
-  State<_StreakBadge> createState() => _StreakBadgeState();
-}
-
-class _StreakBadgeState extends State<_StreakBadge>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _anim;
-  bool _overflow = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _anim = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 3000),
-    );
-    _overflow = '${widget.streak}'.length > 2;
-    if (_overflow) _anim.repeat(reverse: true);
-  }
-
-  @override
-  void didUpdateWidget(_StreakBadge old) {
-    super.didUpdateWidget(old);
-    if (old.streak != widget.streak) {
-      _overflow = '${widget.streak}'.length > 2;
-      if (_overflow) {
-        _anim.repeat(reverse: true);
-      } else {
-        _anim.stop();
-        _anim.value = 0;
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    _anim.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final streakColor = _streakColor(widget.streak, widget.todayDone);
-    final textStr = '${widget.streak}';
+    final streakColor = _streakColor(streak, todayDone);
+    final textStr = '$streak';
     final digits = textStr.length;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 400),
       curve: Curves.easeInOut,
-      width: digits > 2 ? 62 : 52,
+      width: 38 + digits * 14,
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6),
@@ -1106,88 +1066,25 @@ class _StreakBadgeState extends State<_StreakBadge>
                 size: 15, color: streakColor),
           ),
           const SizedBox(width: 2),
-          Expanded(
-            child: ClipRect(
-              child: digits > 2
-                  ? _AutoScrollText(
-                      text: textStr,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: streakColor,
-                      ),
-                      anim: _anim,
-                    )
-                  : AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
-                      transitionBuilder: (child, anim) =>
-                          FadeTransition(opacity: anim, child: child),
-                      child: Text(
-                        textStr,
-                        key: ValueKey(widget.streak),
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: streakColor,
-                        ),
-                        textAlign: TextAlign.right,
-                        maxLines: 1,
-                      ),
-                    ),
+          Flexible(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              transitionBuilder: (child, anim) =>
+                  FadeTransition(opacity: anim, child: child),
+              child: Text(
+                textStr,
+                key: ValueKey(streak),
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: streakColor,
+                ),
+                maxLines: 1,
+              ),
             ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _AutoScrollText extends StatefulWidget {
-  final String text;
-  final TextStyle style;
-  final Animation<double> anim;
-
-  const _AutoScrollText({
-    required this.text,
-    required this.style,
-    required this.anim,
-  });
-
-  @override
-  State<_AutoScrollText> createState() => _AutoScrollTextState();
-}
-
-class _AutoScrollTextState extends State<_AutoScrollText> {
-  final _key = GlobalKey();
-  double _textWidth = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-  }
-
-  @override
-  void didUpdateWidget(_AutoScrollText old) {
-    super.didUpdateWidget(old);
-    if (old.text != widget.text) WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-  }
-
-  void _measure() {
-    final renderBox = _key.currentContext?.findRenderObject() as RenderBox?;
-    if (renderBox != null) _textWidth = renderBox.size.width;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final scroll = (_textWidth - constraints.maxWidth + 8).clamp(0.0, double.infinity);
-        return Transform.translate(
-          offset: Offset(-widget.anim.value * scroll, 0),
-          child: Text(widget.text, style: widget.style, maxLines: 1, key: _key),
-        );
-      },
     );
   }
 }
