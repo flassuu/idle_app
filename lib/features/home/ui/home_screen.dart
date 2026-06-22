@@ -1045,45 +1045,44 @@ class _StreakBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final streakColor = _streakColor(streak, todayDone);
     final textStr = '$streak';
+    final digits = textStr.length;
 
-    return AnimatedSize(
+    return AnimatedContainer(
       duration: const Duration(milliseconds: 400),
       curve: Curves.easeInOut,
-      alignment: Alignment.centerLeft,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: streakColor.withValues(alpha: 0.5)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TweenAnimationBuilder<Color?>(
-              duration: const Duration(milliseconds: 400),
-              tween: ColorTween(end: streakColor),
-              builder: (context, color, _) => Icon(
-                Icons.local_fire_department,
-                size: 15,
-                color: color,
-              ),
+      width: 31 + digits * 9.0,
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: streakColor.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TweenAnimationBuilder<Color?>(
+            duration: const Duration(milliseconds: 400),
+            tween: ColorTween(end: streakColor),
+            builder: (context, color, _) => Icon(
+              Icons.local_fire_department,
+              size: 15,
+              color: color,
             ),
-            const SizedBox(width: 2),
-            AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 400),
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: streakColor,
-              ),
-              child: Text(
-                textStr,
-                key: ValueKey(streak),
-                maxLines: 1,
-              ),
+          ),
+          const SizedBox(width: 2),
+          AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 400),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: streakColor,
             ),
-          ],
-        ),
+            child: Text(
+              textStr,
+              key: ValueKey(streak),
+              maxLines: 1,
+            ),
+          ),
+        ],
       ),
     );
   }
