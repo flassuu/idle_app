@@ -87,7 +87,10 @@ class HabitRepository {
     final todayDate = DateTime(today.year, today.month, today.day);
 
     final logDates = logs
-        .map((l) => DateTime(l.date.year, l.date.month, l.date.day))
+        .map((l) {
+          final local = l.date.toLocal();
+          return DateTime(local.year, local.month, local.day);
+        })
         .toSet();
 
     var checkDate = todayDate;
@@ -111,7 +114,10 @@ class HabitRepository {
 
   static Set<DateTime> completedDates(List<HabitLog> logs) {
     return logs
-        .map((l) => DateTime(l.date.year, l.date.month, l.date.day))
+        .map((l) {
+          final local = l.date.toLocal();
+          return DateTime(local.year, local.month, local.day);
+        })
         .toSet();
   }
 

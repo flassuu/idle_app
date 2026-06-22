@@ -108,6 +108,15 @@ class DashboardSectionsNotifier
     }
   }
 
+  void insertAt(DashboardSection section, int index) {
+    if (!state.contains(section)) {
+      final list = [...state];
+      list.insert(index.clamp(0, list.length), section);
+      state = list;
+      SettingsService.setDashboardSections(state);
+    }
+  }
+
   List<DashboardSection> get available =>
       DashboardSection.values.where((s) => !state.contains(s)).toList();
 }

@@ -36,10 +36,12 @@ final habitTodayStatusProvider = Provider.family<bool, String>((ref, habitId) {
   final logs = ref.watch(habitLogsProvider(habitId)).valueOrNull ?? [];
   final now = ref.watch(appClockNowProvider);
   final todayDate = DateTime(now.year, now.month, now.day);
-  return logs.any((l) =>
-      l.date.year == todayDate.year &&
-      l.date.month == todayDate.month &&
-      l.date.day == todayDate.day);
+  return logs.any((l) {
+    final local = l.date.toLocal();
+    return local.year == todayDate.year &&
+        local.month == todayDate.month &&
+        local.day == todayDate.day;
+  });
 });
 
 final habitToggleTodayProvider = Provider<Future<void> Function(String)>((ref) {

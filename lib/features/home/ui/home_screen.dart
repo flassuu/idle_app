@@ -53,7 +53,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _deleteTile(DashboardSection section) {
+    final sections = ref.read(dashboardSectionsProvider);
+    final index = sections.indexOf(section);
     final title = _tileTitle(section);
+    final colorScheme = Theme.of(context).colorScheme;
     ref.read(dashboardSectionsProvider.notifier).remove(section);
     HapticFeedback.mediumImpact();
     if (!mounted) return;
@@ -64,10 +67,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           duration: const Duration(seconds: 3),
           behavior: SnackBarBehavior.floating,
           dismissDirection: DismissDirection.horizontal,
+          backgroundColor: colorScheme.inverseSurface,
+          elevation: 6,
           action: SnackBarAction(
             label: 'Undo',
-            onPressed: () =>
-                ref.read(dashboardSectionsProvider.notifier).add(section),
+            textColor: colorScheme.inversePrimary,
+            onPressed: () => ref
+                .read(dashboardSectionsProvider.notifier)
+                .insertAt(section, index),
           ),
           content: Text('"$title" removed'),
         ),
@@ -165,7 +172,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           child: Material(
                             elevation: 12,
                             borderRadius: BorderRadius.circular(12),
-                            child: child,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius:
+                                    BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: colorScheme.primary,
+                                  width: 2.5,
+                                ),
+                              ),
+                              child: child,
+                            ),
                           ),
                         ),
                         itemBuilder: (_, index) {
