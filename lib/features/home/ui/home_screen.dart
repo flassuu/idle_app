@@ -1045,45 +1045,45 @@ class _StreakBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final streakColor = _streakColor(streak, todayDone);
     final textStr = '$streak';
-    final digits = textStr.length;
 
-    return AnimatedContainer(
+    return AnimatedSize(
       duration: const Duration(milliseconds: 400),
       curve: Curves.easeInOut,
-      width: 38 + digits * 14,
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: streakColor.withValues(alpha: 0.5)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 400),
-            curve: Curves.easeInOut,
-            child: Icon(Icons.local_fire_department,
-                size: 15, color: streakColor),
-          ),
-          const SizedBox(width: 2),
-          Flexible(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 250),
-              transitionBuilder: (child, anim) =>
-                  FadeTransition(opacity: anim, child: child),
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: streakColor.withValues(alpha: 0.5)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TweenAnimationBuilder<Color?>(
+              duration: const Duration(milliseconds: 400),
+              tween: ColorTween(end: streakColor),
+              builder: (context, color, _) => Icon(
+                Icons.local_fire_department,
+                size: 15,
+                color: color,
+              ),
+            ),
+            const SizedBox(width: 2),
+            AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 400),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: streakColor,
+              ),
               child: Text(
                 textStr,
                 key: ValueKey(streak),
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: streakColor,
-                ),
                 maxLines: 1,
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
