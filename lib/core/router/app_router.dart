@@ -69,6 +69,9 @@ class _MainShellState extends State<_MainShell> {
   double _navStartX = 0;
   double _navStartOffset = 0;
   bool _navIsDragging = false;
+  double _navVelocity = 0;
+  double _navLastX = 0;
+  int _navLastTime = 0;
 
   @override
   void initState() {
@@ -91,10 +94,21 @@ class _MainShellState extends State<_MainShell> {
     _navStartX = e.position.dx;
     _navStartOffset = _pageController.offset;
     _navIsDragging = false;
+    _navVelocity = 0;
+    _navLastX = e.position.dx;
+    _navLastTime = DateTime.now().microsecondsSinceEpoch;
   }
 
   void _onNavPointerMove(PointerMoveEvent e) {
     if (e.pointer != _navPointer) return;
+    final now = DateTime.now().microsecondsSinceEpoch;
+    final dt = now - _navLastTime;
+    if (dt > 0) {
+      _navVelocity = (e.position.dx - _navLastX) / (dt / 1000000.0);
+    }
+    _navLastX = e.position.dx;
+    _navLastTime = now;
+
     final dx = (e.position.dx - _navStartX) * _dragSensitivity;
     if (!_navIsDragging && dx.abs() > 10) _navIsDragging = true;
     if (_navIsDragging) {
@@ -117,9 +131,14 @@ class _MainShellState extends State<_MainShell> {
 
   void _finishNavDrag() {
     if (_navIsDragging) {
-      final page = _pageController.page!.round().clamp(0, 4);
+      int target;
+      if (_navVelocity.abs() > 300) {
+        target = (_currentIndex - _navVelocity.sign).round().clamp(0, 4);
+      } else {
+        target = _pageController.page!.round().clamp(0, 4);
+      }
       _pageController.animateToPage(
-        page,
+        target,
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
       );
