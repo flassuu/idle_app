@@ -90,7 +90,14 @@ class _MainShellState extends State<_MainShell> {
   }
 
   void _onNavDragEnd(DragEndDetails details) {
-    final page = _pageController.page!.round().clamp(0, 4);
+    final velocity = details.primaryVelocity ?? 0;
+    final currentPage = _pageController.page ?? _currentIndex.toDouble();
+    int page;
+    if (velocity.abs() > 300) {
+      page = (currentPage - velocity.sign).round().clamp(0, 4);
+    } else {
+      page = currentPage.round().clamp(0, 4);
+    }
     _pageController.animateToPage(
       page,
       duration: const Duration(milliseconds: 200),
