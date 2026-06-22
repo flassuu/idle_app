@@ -948,14 +948,11 @@ class _WeekSquares extends ConsumerWidget {
             final day = DateTime(raw.year, raw.month, raw.day);
             final isCompleted = completedDates.contains(day);
             final isToday = day == nowDate;
-            final isPast = day.isBefore(nowDate) || isToday;
 
             return GestureDetector(
-              onTap: isPast
-                  ? () => ref
-                      .read(habitActionsProvider)
-                      .toggleDate(habitId, day)
-                  : null,
+              onTap: () => ref
+                  .read(habitActionsProvider)
+                  .toggleDate(habitId, day),
               child: Container(
                 width: sqSize,
                 height: sqSize,
@@ -970,11 +967,8 @@ class _WeekSquares extends ConsumerWidget {
                         ? color
                         : isToday
                             ? colorScheme.primary
-                            : isPast
-                                ? colorScheme.outline
-                                    .withValues(alpha: 0.3)
-                                : colorScheme.outline
-                                    .withValues(alpha: 0.12),
+                            : colorScheme.outline
+                                .withValues(alpha: 0.3),
                     width: isToday ? 2 : 1,
                   ),
                 ),
