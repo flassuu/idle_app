@@ -538,7 +538,11 @@ class _SwipeableTileState extends State<_SwipeableTile> {
       padding: const EdgeInsets.only(bottom: 8),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: GestureDetector(
+        child: Listener(
+          onPointerDown: (_) => ShellController.anyTileDragging = true,
+          onPointerUp: (_) => ShellController.anyTileDragging = false,
+          onPointerCancel: (_) => ShellController.anyTileDragging = false,
+          child: GestureDetector(
           onHorizontalDragUpdate: _onHorizontalDragUpdate,
           onHorizontalDragEnd: _onHorizontalDragEnd,
           child: Stack(
@@ -570,6 +574,7 @@ class _SwipeableTileState extends State<_SwipeableTile> {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

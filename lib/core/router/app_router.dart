@@ -49,6 +49,7 @@ final appRouterProvider = GoRouter(
 /// Public controller for programmatic tab navigation from anywhere in the app.
 abstract final class ShellController {
   static void Function(int index)? _goToPage;
+  static bool anyTileDragging = false;
 
   static void goToTab(int index) => _goToPage?.call(index);
 }
@@ -61,10 +62,13 @@ class _MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<_MainShell> {
-  static const _dragSensitivity = 2.5;
+  static const _dragSensitivity = 4.0;
 
   late final PageController _pageController;
   int _currentIndex = 2;
+  int? _bodyDragPointer;
+  double _bodyDragStartX = 0;
+  bool _bodyIsDragging = false;
 
   @override
   void initState() {
@@ -82,13 +86,58 @@ class _MainShellState extends State<_MainShell> {
     );
   }
 
-  void _onDragUpdate(DragUpdateDetails details) {
-    final newOffset = (_pageController.offset - details.delta.dx * _dragSensitivity)
+  void _onBodyPointerDown(PointerDownEvent event) {
+    if (ShellController.anyTileDragging) return;
+    _bodyDragPointer = event.pointer;
+    _bodyDragStartX = event.position.dx;
+    _bodyIsDragging = false;
+  }
+
+  void _onBodyPointerMove(PointerMoveEvent event) {
+    if (event.pointer != _bodyDragPointer || ShellController.anyTileDragging) return;
+    final dx = event.position.dx - _bodyDragStartX;
+    if (!_bodyIsDragging && dx.abs() > 20) {
+      _bodyIsDragging = true;
+    }
+    if (_bodyIsDragging) {
+      final newOffset = (_pageController.offset - dx * _dragSensitivity)
+          .clamp(0.0, _pageController.position.maxScrollExtent);
+      _pageController.jumpTo(newOffset);
+      _bodyDragStartX = event.position.dx;
+    }
+  }
+
+  void _onBodyPointerUp(PointerUpEvent event) {
+    if (event.pointer != _bodyDragPointer) return;
+    _finishBodyDrag();
+  }
+
+  void _onBodyPointerCancel(PointerCancelEvent event) {
+    if (event.pointer != _bodyDragPointer) return;
+    _finishBodyDrag();
+  }
+
+  void _finishBodyDrag() {
+    if (_bodyIsDragging) {
+      final page = _pageController.page!.round().clamp(0, 4);
+      _pageController.animateToPage(
+        page,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    }
+    _bodyDragPointer = null;
+    _bodyIsDragging = false;
+  }
+
+  void _onNavDragUpdate(DragUpdateDetails details) {
+    final newOffset = (_pageController.offset -
+            details.delta.dx * _dragSensitivity)
         .clamp(0.0, _pageController.position.maxScrollExtent);
     _pageController.jumpTo(newOffset);
   }
 
-  void _onDragEnd(DragEndDetails details) {
+  void _onNavDragEnd(DragEndDetails details) {
     final page = _pageController.page!.round().clamp(0, 4);
     _pageController.animateToPage(
       page,
@@ -107,9 +156,11 @@ class _MainShellState extends State<_MainShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: GestureDetector(
-        onHorizontalDragUpdate: _onDragUpdate,
-        onHorizontalDragEnd: _onDragEnd,
+      body: Listener(
+        onPointerDown: _onBodyPointerDown,
+        onPointerMove: _onBodyPointerMove,
+        onPointerUp: _onBodyPointerUp,
+        onPointerCancel: _onBodyPointerCancel,
         child: PageView(
           physics: const NeverScrollableScrollPhysics(),
           controller: _pageController,
@@ -124,8 +175,8 @@ class _MainShellState extends State<_MainShell> {
         ),
       ),
       bottomNavigationBar: GestureDetector(
-        onHorizontalDragUpdate: _onDragUpdate,
-        onHorizontalDragEnd: _onDragEnd,
+        onHorizontalDragUpdate: _onNavDragUpdate,
+        onHorizontalDragEnd: _onNavDragEnd,
         child: NavigationBar(
           selectedIndex: _currentIndex,
           onDestinationSelected: (index) => goToPage(index),
