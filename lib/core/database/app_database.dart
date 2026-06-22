@@ -589,8 +589,8 @@ class AppDatabase extends _$AppDatabase {
     return HabitLog(
       id: row.id,
       habitId: row.habitId,
-      date: row.date,
-      completedAt: row.completedAt,
+      date: row.date.toLocal(),
+      completedAt: row.completedAt.toLocal(),
     );
   }
 }
