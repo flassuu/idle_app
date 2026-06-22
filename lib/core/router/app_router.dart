@@ -15,52 +15,9 @@ final appRouterProvider = GoRouter(
   navigatorKey: _rootNavigator,
   initialLocation: '/',
   routes: [
-    StatefulShellRoute.indexedStack(
-      builder: (_, _, navigationShell) => _ShellScreen(
-        navigationShell: navigationShell,
-      ),
-      branches: [
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/tasks',
-              builder: (_, _) => const TodoListScreen(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/habits',
-              builder: (_, _) => const HabitListScreen(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/',
-              builder: (_, _) => const HomeScreen(),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/projects',
-              builder: (_, _) => const _PlaceholderScreen(label: 'Projects'),
-            ),
-          ],
-        ),
-        StatefulShellBranch(
-          routes: [
-            GoRoute(
-              path: '/stats',
-              builder: (_, _) => const _PlaceholderScreen(label: 'Stats'),
-            ),
-          ],
-        ),
-      ],
+    GoRoute(
+      path: '/',
+      builder: (_, _) => const _MainShell(),
     ),
     GoRoute(
       path: '/tasks/categories',
@@ -89,50 +46,101 @@ final appRouterProvider = GoRouter(
   ],
 );
 
-class _ShellScreen extends StatelessWidget {
-  final StatefulNavigationShell navigationShell;
+/// Public controller for programmatic tab navigation from anywhere in the app.
+abstract final class ShellController {
+  static void Function(int index)? _goToPage;
 
-  const _ShellScreen({required this.navigationShell});
+  static void goToTab(int index) => _goToPage?.call(index);
+}
+
+class _MainShell extends StatefulWidget {
+  const _MainShell();
+
+  @override
+  State<_MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<_MainShell> {
+  late final PageController _pageController;
+  int _currentIndex = 2;
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: _currentIndex);
+    ShellController._goToPage = goToPage;
+  }
+
+  void goToPage(int index) {
+    if (index == _currentIndex) return;
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 300),
+      curve: Curves.easeInOut,
+    );
+  }
+
+  @override
+  void dispose() {
+    ShellController._goToPage = null;
+    _pageController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (index) {
-          navigationShell.goBranch(
-            index,
-            initialLocation: index == navigationShell.currentIndex,
-          );
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.checklist_outlined),
-            selectedIcon: Icon(Icons.checklist),
-            label: 'Tasks',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.self_improvement_outlined),
-            selectedIcon: Icon(Icons.self_improvement),
-            label: 'Habits',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.grid_view),
-            selectedIcon: Icon(Icons.grid_view),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.folder_outlined),
-            selectedIcon: Icon(Icons.folder),
-            label: 'Projects',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart),
-            label: 'Stats',
-          ),
+      body: PageView(
+        controller: _pageController,
+        onPageChanged: (i) => setState(() => _currentIndex = i),
+        children: const [
+          TodoListScreen(),
+          HabitListScreen(),
+          HomeScreen(),
+          _PlaceholderScreen(label: 'Projects'),
+          _PlaceholderScreen(label: 'Stats'),
         ],
+      ),
+      bottomNavigationBar: GestureDetector(
+        onHorizontalDragEnd: (details) {
+          final velocity = details.primaryVelocity ?? 0;
+          if (velocity < -100 && _currentIndex < 4) {
+            goToPage(_currentIndex + 1);
+          } else if (velocity > 100 && _currentIndex > 0) {
+            goToPage(_currentIndex - 1);
+          }
+        },
+        child: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (index) => goToPage(index),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.checklist_outlined),
+              selectedIcon: Icon(Icons.checklist),
+              label: 'Tasks',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.self_improvement_outlined),
+              selectedIcon: Icon(Icons.self_improvement),
+              label: 'Habits',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.grid_view),
+              selectedIcon: Icon(Icons.grid_view),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.folder_outlined),
+              selectedIcon: Icon(Icons.folder),
+              label: 'Projects',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.bar_chart_outlined),
+              selectedIcon: Icon(Icons.bar_chart),
+              label: 'Stats',
+            ),
+          ],
+        ),
       ),
     );
   }

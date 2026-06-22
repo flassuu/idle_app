@@ -13,6 +13,7 @@ import '../../habits/models/habit.dart';
 import '../../habits/providers/habit_providers.dart';
 import '../../habits/repository/habit_repository.dart';
 import '../../todo/models/task.dart';
+import '../../../core/router/app_router.dart';
 import '../../todo/providers/todo_providers.dart';
 
 // ── custom scroll behavior: allow overscroll on Android ──
@@ -611,18 +612,28 @@ class _TileCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    Icon(section.icon,
-                        size: 22,
-                        color: colorScheme.primary),
-                    const SizedBox(width: 10),
-                    Text(_title(),
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleLarge
-                            ?.copyWith(fontSize: 23)),
-                  ],
+                GestureDetector(
+                  onTap: () {
+                    final tab = switch (section) {
+                      DashboardSection.tasks => 0,
+                      DashboardSection.habits => 1,
+                      _ => null,
+                    };
+                    if (tab != null) ShellController.goToTab(tab);
+                  },
+                  child: Row(
+                    children: [
+                      Icon(section.icon,
+                          size: 22,
+                          color: colorScheme.primary),
+                      const SizedBox(width: 10),
+                      Text(_title(),
+                          style: Theme.of(context)
+                              .textTheme
+                              .titleLarge
+                              ?.copyWith(fontSize: 23)),
+                    ],
+                  ),
                 ),
               const SizedBox(height: 10),
               _buildContent(context, ref, config),
