@@ -54,8 +54,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     await Future.delayed(const Duration(milliseconds: 300));
   }
 
-  void _deleteTile(
-      DashboardSection section, ScaffoldMessengerState messenger) {
+  void _deleteTile(DashboardSection section) {
     final sections = ref.read(dashboardSectionsProvider);
     final index = sections.indexOf(section);
     final title = _tileTitle(section);
@@ -64,34 +63,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     HapticFeedback.mediumImpact();
     if (!mounted) return;
 
-    messenger.showSnackBar(
-      SnackBar(
+    OverlayEntry? entry;
+    entry = OverlayEntry(
+      builder: (_) => _AutoDismissSnackbar(
         duration: const Duration(seconds: 3),
-        behavior: SnackBarBehavior.floating,
-        dismissDirection: DismissDirection.horizontal,
         backgroundColor: colorScheme.surfaceContainerHigh,
-        elevation: 6,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        action: SnackBarAction(
-          label: 'Undo',
-          textColor: colorScheme.primary,
-          onPressed: () {
-            messenger.hideCurrentSnackBar();
-            ref.read(dashboardSectionsProvider.notifier)
-                .insertAt(section, index);
-          },
-        ),
-        content: Text(
-          '"$title" removed',
-          style: TextStyle(color: colorScheme.onSurface),
-        ),
+        foregroundColor: colorScheme.onSurface,
+        accentColor: colorScheme.primary,
+        content: Text('"$title" removed'),
+        onUndo: () {
+          ref.read(dashboardSectionsProvider.notifier)
+              .insertAt(section, index);
+        },
+        onDismissed: () {
+          entry?.remove();
+        },
       ),
     );
-    Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) messenger.hideCurrentSnackBar();
-    });
+    Overlay.of(context, rootOverlay: false).insert(entry);
   }
 
   @override
@@ -203,8 +192,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           return _SwipeableTile(
                             key: ValueKey(section),
                             section: section,
-                            onDelete: () => _deleteTile(
-                                section, ScaffoldMessenger.of(ctx)),
+                            onDelete: () => _deleteTile(section),
                             onSettings: () =>
                                 _showTileSettings(section),
                             child: _TileCard(
@@ -1220,4 +1208,110 @@ IconData _habitIcon(String name) {
     'health_and_safety' => Icons.health_and_safety,
     _ => Icons.favorite,
   };
+}
+
+class _AutoDismissSnackbar extends StatefulWidget {
+  final Duration duration;
+  final Color backgroundColor;
+  final Color foregroundColor;
+  final Color accentColor;
+  final Widget content;
+  final VoidCallback onUndo;
+  final VoidCallback onDismissed;
+
+  const _AutoDismissSnackbar({
+    required this.duration,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    required this.accentColor,
+    required this.content,
+    required this.onUndo,
+    required this.onDismissed,
+  });
+
+  @override
+  State<_AutoDismissSnackbar> createState() => _AutoDismissSnackbarState();
+}
+
+class _AutoDismissSnackbarState extends State<_AutoDismissSnackbar>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  bool _dismissed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 350),
+    );
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.dismissed) widget.onDismissed();
+    });
+    _controller.forward();
+
+    Future.delayed(widget.duration, () {
+      if (mounted) _dismiss();
+    });
+  }
+
+  void _dismiss() {
+    if (_dismissed) return;
+    _dismissed = true;
+    setState(() {});
+    _controller.reverse();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      bottom: 24,
+      left: 16,
+      right: 16,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          final t = _controller.value;
+          return Transform.translate(
+            offset: _dismissed
+                ? Offset(-300 * (1 - t), 0)
+                : Offset(0, 100 * (1 - t)),
+            child: Opacity(opacity: t, child: child),
+          );
+        },
+        child: Material(
+          elevation: 6,
+          borderRadius: BorderRadius.circular(12),
+          color: widget.backgroundColor,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 16, right: 4, top: 4, bottom: 4),
+            child: DefaultTextStyle(
+              style: TextStyle(color: widget.foregroundColor),
+              child: Row(
+                children: [
+                  Expanded(child: widget.content),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: widget.accentColor,
+                    ),
+                    onPressed: () {
+                      widget.onUndo();
+                      _dismiss();
+                    },
+                    child: const Text('Undo'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
