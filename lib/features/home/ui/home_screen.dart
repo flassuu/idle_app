@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -75,9 +77,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         action: SnackBarAction(
           label: 'Undo',
           textColor: colorScheme.primary,
-          onPressed: () => ref
-              .read(dashboardSectionsProvider.notifier)
-              .insertAt(section, index),
+          onPressed: () {
+            messenger.hideCurrentSnackBar();
+            ref.read(dashboardSectionsProvider.notifier)
+                .insertAt(section, index);
+          },
         ),
         content: Text(
           '"$title" removed',
@@ -85,6 +89,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ),
       ),
     );
+    Future.delayed(const Duration(seconds: 3), () {
+      if (mounted) messenger.hideCurrentSnackBar();
+    });
   }
 
   @override
