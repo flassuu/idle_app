@@ -555,7 +555,7 @@ class _SwipeableTileState extends State<_SwipeableTile> {
               if (_dragX > 0)
                 Positioned.fill(
                   child: Container(
-                    alignment: Alignment.centerLeft,
+      alignment: Alignment.centerRight,
                     padding: const EdgeInsets.only(left: 20),
                     color: colorScheme.primaryContainer,
                     child: Icon(Icons.settings_outlined,
