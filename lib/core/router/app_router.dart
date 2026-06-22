@@ -61,10 +61,14 @@ class _MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<_MainShell> {
-  static const _dragSensitivity = 4.0;
+  static const _dragSensitivity = 2.5;
 
   late final PageController _pageController;
   int _currentIndex = 2;
+  int? _navPointer;
+  double _navStartX = 0;
+  double _navStartOffset = 0;
+  bool _navIsDragging = false;
 
   @override
   void initState() {
@@ -82,27 +86,46 @@ class _MainShellState extends State<_MainShell> {
     );
   }
 
-  void _onNavDragUpdate(DragUpdateDetails details) {
-    final newOffset = (_pageController.offset -
-            details.delta.dx * _dragSensitivity)
-        .clamp(0.0, _pageController.position.maxScrollExtent);
-    _pageController.jumpTo(newOffset);
+  void _onNavPointerDown(PointerDownEvent e) {
+    _navPointer = e.pointer;
+    _navStartX = e.position.dx;
+    _navStartOffset = _pageController.offset;
+    _navIsDragging = false;
   }
 
-  void _onNavDragEnd(DragEndDetails details) {
-    final velocity = details.primaryVelocity ?? 0;
-    final currentPage = _pageController.page ?? _currentIndex.toDouble();
-    int page;
-    if (velocity.abs() > 300) {
-      page = (currentPage - velocity.sign).round().clamp(0, 4);
-    } else {
-      page = currentPage.round().clamp(0, 4);
+  void _onNavPointerMove(PointerMoveEvent e) {
+    if (e.pointer != _navPointer) return;
+    final dx = (e.position.dx - _navStartX) * _dragSensitivity;
+    if (!_navIsDragging && dx.abs() > 10) _navIsDragging = true;
+    if (_navIsDragging) {
+      _pageController.jumpTo(
+        (_navStartOffset - dx)
+            .clamp(0.0, _pageController.position.maxScrollExtent),
+      );
     }
-    _pageController.animateToPage(
-      page,
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-    );
+  }
+
+  void _onNavPointerUp(PointerUpEvent e) {
+    if (e.pointer != _navPointer) return;
+    _finishNavDrag();
+  }
+
+  void _onNavPointerCancel(PointerCancelEvent e) {
+    if (e.pointer != _navPointer) return;
+    _finishNavDrag();
+  }
+
+  void _finishNavDrag() {
+    if (_navIsDragging) {
+      final page = _pageController.page!.round().clamp(0, 4);
+      _pageController.animateToPage(
+        page,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    }
+    _navPointer = null;
+    _navIsDragging = false;
   }
 
   @override
@@ -127,9 +150,11 @@ class _MainShellState extends State<_MainShell> {
           _PlaceholderScreen(label: 'Stats'),
         ],
       ),
-      bottomNavigationBar: GestureDetector(
-        onHorizontalDragUpdate: _onNavDragUpdate,
-        onHorizontalDragEnd: _onNavDragEnd,
+      bottomNavigationBar: Listener(
+        onPointerDown: _onNavPointerDown,
+        onPointerMove: _onNavPointerMove,
+        onPointerUp: _onNavPointerUp,
+        onPointerCancel: _onNavPointerCancel,
         child: NavigationBar(
           selectedIndex: _currentIndex,
           onDestinationSelected: (index) => goToPage(index),
