@@ -93,20 +93,18 @@ class HabitRepository {
         })
         .toSet();
 
-    var checkDate = todayDate;
     var streak = 0;
+    var checkDate = todayDate;
 
-    if (logDates.contains(todayDate)) {
-      while (logDates.contains(checkDate)) {
-        streak++;
-        checkDate = checkDate.subtract(const Duration(days: 1));
-      }
-    } else {
+    if (!logDates.contains(todayDate)) {
       checkDate = todayDate.subtract(const Duration(days: 1));
-      while (logDates.contains(checkDate)) {
-        streak++;
-        checkDate = checkDate.subtract(const Duration(days: 1));
-      }
+      checkDate = DateTime(checkDate.year, checkDate.month, checkDate.day);
+    }
+
+    while (logDates.contains(checkDate)) {
+      streak++;
+      checkDate = checkDate.subtract(const Duration(days: 1));
+      checkDate = DateTime(checkDate.year, checkDate.month, checkDate.day);
     }
 
     return streak;

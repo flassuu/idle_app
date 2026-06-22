@@ -945,7 +945,8 @@ class _WeekSquares extends ConsumerWidget {
         return Row(
           mainAxisSize: MainAxisSize.min,
           children: List.generate(7, (i) {
-            final day = firstDay.add(Duration(days: i));
+            final raw = firstDay.add(Duration(days: i));
+            final day = DateTime(raw.year, raw.month, raw.day);
             final isCompleted = completedDates.contains(day);
             final isToday = day == nowDate;
             final isPast = day.isBefore(nowDate) || isToday;
