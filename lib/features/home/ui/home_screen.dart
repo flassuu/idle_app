@@ -1237,6 +1237,7 @@ class _AutoDismissSnackbarState extends State<_AutoDismissSnackbar>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   bool _dismissed = false;
+  double _dragOffset = 0;
 
   @override
   void initState() {
@@ -1262,6 +1263,21 @@ class _AutoDismissSnackbarState extends State<_AutoDismissSnackbar>
     _controller.reverse();
   }
 
+  void _onDragUpdate(DragUpdateDetails details) {
+    if (_dismissed) return;
+    setState(() {
+      _dragOffset = (_dragOffset + details.delta.dx).clamp(-300, 0);
+    });
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    if (_dragOffset < -80) {
+      _dismiss();
+    } else {
+      setState(() => _dragOffset = 0);
+    }
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -1271,42 +1287,48 @@ class _AutoDismissSnackbarState extends State<_AutoDismissSnackbar>
   @override
   Widget build(BuildContext context) {
     return Positioned(
-      bottom: 24,
+      bottom: 16,
       left: 16,
       right: 16,
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          final t = _controller.value;
-          return Transform.translate(
-            offset: _dismissed
-                ? Offset(-300 * (1 - t), 0)
-                : Offset(0, 100 * (1 - t)),
-            child: Opacity(opacity: t, child: child),
-          );
-        },
-        child: Material(
-          elevation: 6,
-          borderRadius: BorderRadius.circular(12),
-          color: widget.backgroundColor,
-          child: Padding(
-            padding: const EdgeInsets.only(left: 16, right: 4, top: 4, bottom: 4),
-            child: DefaultTextStyle(
-              style: TextStyle(color: widget.foregroundColor),
-              child: Row(
-                children: [
-                  Expanded(child: widget.content),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: widget.accentColor,
+      child: GestureDetector(
+        onHorizontalDragUpdate: _onDragUpdate,
+        onHorizontalDragEnd: _onDragEnd,
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            final t = _controller.value;
+            final x = _dismissed
+                ? _dragOffset + -300 * (1 - t)
+                : _dragOffset;
+            return Transform.translate(
+              offset: Offset(x, _dismissed ? 0 : 100 * (1 - t)),
+              child: Opacity(opacity: t, child: child),
+            );
+          },
+          child: Material(
+            elevation: 6,
+            borderRadius: BorderRadius.circular(12),
+            color: widget.backgroundColor,
+            child: Padding(
+              padding: const EdgeInsets.only(
+                  left: 16, right: 4, top: 4, bottom: 4),
+              child: DefaultTextStyle(
+                style: TextStyle(color: widget.foregroundColor),
+                child: Row(
+                  children: [
+                    Expanded(child: widget.content),
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        foregroundColor: widget.accentColor,
+                      ),
+                      onPressed: () {
+                        widget.onUndo();
+                        _dismiss();
+                      },
+                      child: const Text('Undo'),
                     ),
-                    onPressed: () {
-                      widget.onUndo();
-                      _dismiss();
-                    },
-                    child: const Text('Undo'),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
