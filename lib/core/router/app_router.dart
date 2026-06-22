@@ -49,6 +49,7 @@ final appRouterProvider = GoRouter(
 /// Public controller for programmatic tab navigation from anywhere in the app.
 abstract final class ShellController {
   static void Function(int index)? _goToPage;
+  static bool anyTileDragging = false;
 
   static void goToTab(int index) => _goToPage?.call(index);
 }
@@ -82,11 +83,7 @@ class _MainShellState extends State<_MainShell> {
 
   void goToPage(int index) {
     if (index == _currentIndex) return;
-    _pageController.animateToPage(
-      index,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOut,
-    );
+    _pageController.jumpToPage(index);
   }
 
   void _onNavPointerDown(PointerDownEvent e) {
@@ -169,15 +166,20 @@ class _MainShellState extends State<_MainShell> {
           _PlaceholderScreen(label: 'Stats'),
         ],
       ),
-      bottomNavigationBar: Listener(
-        onPointerDown: _onNavPointerDown,
-        onPointerMove: _onNavPointerMove,
-        onPointerUp: _onNavPointerUp,
-        onPointerCancel: _onNavPointerCancel,
-        child: NavigationBar(
-          selectedIndex: _currentIndex,
-          onDestinationSelected: (index) => goToPage(index),
-          destinations: const [
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Listener(
+            onPointerDown: _onNavPointerDown,
+            onPointerMove: _onNavPointerMove,
+            onPointerUp: _onNavPointerUp,
+            onPointerCancel: _onNavPointerCancel,
+            child: NavigationBar(
+              selectedIndex: _currentIndex,
+              onDestinationSelected: (index) => goToPage(index),
+              elevation: 0,
+              destinations: const [
             NavigationDestination(
               icon: Icon(Icons.checklist_outlined),
               selectedIcon: Icon(Icons.checklist),
@@ -204,6 +206,8 @@ class _MainShellState extends State<_MainShell> {
               label: 'Stats',
             ),
           ],
+        ),
+        ),
         ),
       ),
     );

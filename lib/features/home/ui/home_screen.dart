@@ -158,8 +158,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   child: ScrollConfiguration(
                     behavior: const _BouncingBehavior(),
                     child: ReorderableListView.builder(
-                        physics:
-                            const AlwaysScrollableScrollPhysics(),
+                        physics: const _NoScrollDuringTileDrag(
+                            parent: AlwaysScrollableScrollPhysics()),
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
                         itemCount: sections.length,
                         buildDefaultDragHandles: true,
@@ -507,6 +507,7 @@ class _SwipeableTileState extends State<_SwipeableTile> {
     _pointerId = event.pointer;
     _startX = event.position.dx;
     _dragX = 0;
+    ShellController.anyTileDragging = true;
     setState(() {});
   }
 
@@ -537,6 +538,7 @@ class _SwipeableTileState extends State<_SwipeableTile> {
   }
 
   void _finishDrag() {
+    ShellController.anyTileDragging = false;
     _pointerId = null;
     _hapticsTriggered = false;
     final width = context.size?.width ?? 400;
@@ -579,7 +581,7 @@ class _SwipeableTileState extends State<_SwipeableTile> {
               if (_dragX > 0)
                 Positioned.fill(
                   child: Container(
-                    alignment: Alignment.centerRight,
+                    alignment: Alignment.centerLeft,
                     padding: const EdgeInsets.only(left: 20),
                     color: colorScheme.primaryContainer,
                     child: Icon(Icons.settings_outlined,
@@ -596,6 +598,24 @@ class _SwipeableTileState extends State<_SwipeableTile> {
         ),
       ),
     );
+  }
+}
+
+// ── Scroll physics that blocks vertical scroll during tile drag ──
+
+class _NoScrollDuringTileDrag extends ScrollPhysics {
+  const _NoScrollDuringTileDrag({super.parent});
+
+  @override
+  _NoScrollDuringTileDrag applyTo(ScrollPhysics? ancestor) {
+    return _NoScrollDuringTileDrag(
+        parent: parent?.applyTo(ancestor) ?? ancestor);
+  }
+
+  @override
+  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    if (ShellController.anyTileDragging) return 0;
+    return super.applyPhysicsToUserOffset(position, offset);
   }
 }
 
@@ -1223,8 +1243,9 @@ class _AutoDismissSnackbarState extends State<_AutoDismissSnackbar>
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).padding.bottom + 80;
     return Positioned(
-      bottom: 8,
+      bottom: 8 + bottomInset,
       left: 8,
       right: 8,
       child: GestureDetector(
