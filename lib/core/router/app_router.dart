@@ -49,7 +49,6 @@ final appRouterProvider = GoRouter(
 /// Public controller for programmatic tab navigation from anywhere in the app.
 abstract final class ShellController {
   static void Function(int index)? _goToPage;
-  static bool anyTileDragging = false;
 
   static void goToTab(int index) => _goToPage?.call(index);
 }
@@ -62,6 +61,8 @@ class _MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<_MainShell> {
+  static const _dragSensitivity = 4.0;
+
   late final PageController _pageController;
   int _currentIndex = 2;
 
@@ -81,6 +82,22 @@ class _MainShellState extends State<_MainShell> {
     );
   }
 
+  void _onNavDragUpdate(DragUpdateDetails details) {
+    final newOffset = (_pageController.offset -
+            details.delta.dx * _dragSensitivity)
+        .clamp(0.0, _pageController.position.maxScrollExtent);
+    _pageController.jumpTo(newOffset);
+  }
+
+  void _onNavDragEnd(DragEndDetails details) {
+    final page = _pageController.page!.round().clamp(0, 4);
+    _pageController.animateToPage(
+      page,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
+  }
+
   @override
   void dispose() {
     ShellController._goToPage = null;
@@ -92,7 +109,7 @@ class _MainShellState extends State<_MainShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: PageView(
-        physics: const _TileAwareScrollPhysics(parent: PageScrollPhysics()),
+        physics: const NeverScrollableScrollPhysics(),
         controller: _pageController,
         onPageChanged: (i) => setState(() => _currentIndex = i),
         children: const [
@@ -103,68 +120,42 @@ class _MainShellState extends State<_MainShell> {
           _PlaceholderScreen(label: 'Stats'),
         ],
       ),
-      bottomNavigationBar: SizedBox(
-        height: 80,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragEnd: (details) {
-            final velocity = details.primaryVelocity ?? 0;
-            if (velocity < 0 && _currentIndex < 4) {
-              goToPage(_currentIndex + 1);
-            } else if (velocity > 0 && _currentIndex > 0) {
-              goToPage(_currentIndex - 1);
-            }
-          },
-          child: NavigationBar(
-            selectedIndex: _currentIndex,
-            onDestinationSelected: (index) => goToPage(index),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.checklist_outlined),
-                selectedIcon: Icon(Icons.checklist),
-                label: 'Tasks',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.self_improvement_outlined),
-                selectedIcon: Icon(Icons.self_improvement),
-                label: 'Habits',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.grid_view),
-                selectedIcon: Icon(Icons.grid_view),
-                label: 'Home',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.folder_outlined),
-                selectedIcon: Icon(Icons.folder),
-                label: 'Projects',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.bar_chart_outlined),
-                selectedIcon: Icon(Icons.bar_chart),
-                label: 'Stats',
-              ),
-            ],
-          ),
+      bottomNavigationBar: GestureDetector(
+        onHorizontalDragUpdate: _onNavDragUpdate,
+        onHorizontalDragEnd: _onNavDragEnd,
+        child: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (index) => goToPage(index),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.checklist_outlined),
+              selectedIcon: Icon(Icons.checklist),
+              label: 'Tasks',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.self_improvement_outlined),
+              selectedIcon: Icon(Icons.self_improvement),
+              label: 'Habits',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.grid_view),
+              selectedIcon: Icon(Icons.grid_view),
+              label: 'Home',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.folder_outlined),
+              selectedIcon: Icon(Icons.folder),
+              label: 'Projects',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.bar_chart_outlined),
+              selectedIcon: Icon(Icons.bar_chart),
+              label: 'Stats',
+            ),
+          ],
         ),
       ),
     );
-  }
-}
-
-/// Prevents PageView from scrolling when the user's touch is on a swipeable tile.
-class _TileAwareScrollPhysics extends ScrollPhysics {
-  const _TileAwareScrollPhysics({super.parent});
-
-  @override
-  _TileAwareScrollPhysics applyTo(ScrollPhysics? ancestor) {
-    return _TileAwareScrollPhysics(parent: parent?.applyTo(ancestor) ?? ancestor);
-  }
-
-  @override
-  double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
-    if (ShellController.anyTileDragging) return 0;
-    return super.applyPhysicsToUserOffset(position, offset);
   }
 }
 

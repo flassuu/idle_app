@@ -507,7 +507,6 @@ class _SwipeableTileState extends State<_SwipeableTile> {
     _pointerId = event.pointer;
     _startX = event.position.dx;
     _dragX = 0;
-    ShellController.anyTileDragging = true;
     setState(() {});
   }
 
@@ -538,7 +537,6 @@ class _SwipeableTileState extends State<_SwipeableTile> {
   }
 
   void _finishDrag() {
-    ShellController.anyTileDragging = false;
     _pointerId = null;
     _hapticsTriggered = false;
     final width = context.size?.width ?? 400;
