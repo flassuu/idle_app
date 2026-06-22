@@ -61,6 +61,8 @@ class _MainShell extends StatefulWidget {
 }
 
 class _MainShellState extends State<_MainShell> {
+  static const _dragSensitivity = 2.5;
+
   late final PageController _pageController;
   int _currentIndex = 2;
 
@@ -80,6 +82,21 @@ class _MainShellState extends State<_MainShell> {
     );
   }
 
+  void _onDragUpdate(DragUpdateDetails details) {
+    final newOffset = (_pageController.offset - details.delta.dx * _dragSensitivity)
+        .clamp(0.0, _pageController.position.maxScrollExtent);
+    _pageController.jumpTo(newOffset);
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    final page = _pageController.page!.round().clamp(0, 4);
+    _pageController.animateToPage(
+      page,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOut,
+    );
+  }
+
   @override
   void dispose() {
     ShellController._goToPage = null;
@@ -90,31 +107,25 @@ class _MainShellState extends State<_MainShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: PageView(
-        controller: _pageController,
-        onPageChanged: (i) => setState(() => _currentIndex = i),
-        children: const [
-          TodoListScreen(),
-          HabitListScreen(),
-          HomeScreen(),
-          _PlaceholderScreen(label: 'Projects'),
-          _PlaceholderScreen(label: 'Stats'),
-        ],
+      body: GestureDetector(
+        onHorizontalDragUpdate: _onDragUpdate,
+        onHorizontalDragEnd: _onDragEnd,
+        child: PageView(
+          physics: const NeverScrollableScrollPhysics(),
+          controller: _pageController,
+          onPageChanged: (i) => setState(() => _currentIndex = i),
+          children: const [
+            TodoListScreen(),
+            HabitListScreen(),
+            HomeScreen(),
+            _PlaceholderScreen(label: 'Projects'),
+            _PlaceholderScreen(label: 'Stats'),
+          ],
+        ),
       ),
       bottomNavigationBar: GestureDetector(
-        onHorizontalDragUpdate: (details) {
-          final newOffset = (_pageController.offset - details.delta.dx)
-              .clamp(0.0, _pageController.position.maxScrollExtent);
-          _pageController.jumpTo(newOffset);
-        },
-        onHorizontalDragEnd: (details) {
-          final page = _pageController.page!.round().clamp(0, 4);
-          _pageController.animateToPage(
-            page,
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOut,
-          );
-        },
+        onHorizontalDragUpdate: _onDragUpdate,
+        onHorizontalDragEnd: _onDragEnd,
         child: NavigationBar(
           selectedIndex: _currentIndex,
           onDestinationSelected: (index) => goToPage(index),
