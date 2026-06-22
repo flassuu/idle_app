@@ -1032,7 +1032,7 @@ Color _streakColor(int streak, bool todayDone) {
   return Colors.purple;
 }
 
-class _StreakBadge extends StatelessWidget {
+class _StreakBadge extends StatefulWidget {
   final int streak;
   final bool todayDone;
 
@@ -1042,15 +1042,67 @@ class _StreakBadge extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final streakColor = _streakColor(streak, todayDone);
-    final textStr = '$streak';
-    final digits = textStr.length;
+  State<_StreakBadge> createState() => _StreakBadgeState();
+}
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 400),
-      curve: Curves.easeInOut,
-      width: 31 + digits * 9.0,
+class _StreakBadgeState extends State<_StreakBadge>
+    with SingleTickerProviderStateMixin {
+  int _displayedStreak = 0;
+  late AnimationController _anim;
+  double _prevWidth = 0;
+  double _nextWidth = 0;
+  bool _animating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _displayedStreak = widget.streak;
+    _anim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+    _anim.addListener(() => setState(() {}));
+    _anim.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        setState(() {
+          _displayedStreak = widget.streak;
+          _animating = false;
+        });
+      }
+    });
+  }
+
+  double _widthFor(int streak) {
+    return 31 + '$streak'.length * 10.0;
+  }
+
+  @override
+  void didUpdateWidget(_StreakBadge old) {
+    super.didUpdateWidget(old);
+    if (old.streak != widget.streak) {
+      _prevWidth = _widthFor(_displayedStreak);
+      _nextWidth = _widthFor(widget.streak);
+      _animating = true;
+      _anim.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final streakColor = _streakColor(widget.streak, widget.todayDone);
+    final textStr = '$_displayedStreak';
+    final width = _animating
+        ? _prevWidth + (_nextWidth - _prevWidth) * _anim.value
+        : _widthFor(_displayedStreak);
+
+    return Container(
+      width: width,
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6),
@@ -1078,7 +1130,7 @@ class _StreakBadge extends StatelessWidget {
             ),
             child: Text(
               textStr,
-              key: ValueKey(streak),
+              key: ValueKey(_displayedStreak),
               maxLines: 1,
             ),
           ),
