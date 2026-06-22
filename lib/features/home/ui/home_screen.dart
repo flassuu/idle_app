@@ -1032,7 +1032,7 @@ Color _streakColor(int streak, bool todayDone) {
   return Colors.purple;
 }
 
-class _StreakBadge extends StatefulWidget {
+class _StreakBadge extends StatelessWidget {
   final int streak;
   final bool todayDone;
 
@@ -1042,99 +1042,45 @@ class _StreakBadge extends StatefulWidget {
   });
 
   @override
-  State<_StreakBadge> createState() => _StreakBadgeState();
-}
-
-class _StreakBadgeState extends State<_StreakBadge>
-    with SingleTickerProviderStateMixin {
-  int _displayedStreak = 0;
-  late AnimationController _anim;
-  double _prevWidth = 0;
-  double _nextWidth = 0;
-  bool _animating = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _displayedStreak = widget.streak;
-    _anim = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 500),
-    );
-    _anim.addListener(() => setState(() {}));
-    _anim.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        setState(() {
-          _displayedStreak = widget.streak;
-          _animating = false;
-        });
-      }
-    });
-  }
-
-  double _widthFor(int streak) {
-    return 31 + '$streak'.length * 10.0;
-  }
-
-  @override
-  void didUpdateWidget(_StreakBadge old) {
-    super.didUpdateWidget(old);
-    if (old.streak != widget.streak) {
-      _prevWidth = _widthFor(_displayedStreak);
-      _nextWidth = _widthFor(widget.streak);
-      _animating = true;
-      _anim.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _anim.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final streakColor = _streakColor(widget.streak, widget.todayDone);
-    final textStr = '$_displayedStreak';
-    final width = _animating
-        ? _prevWidth + (_nextWidth - _prevWidth) * _anim.value
-        : _widthFor(_displayedStreak);
+    final streakColor = _streakColor(streak, todayDone);
+    final textStr = '$streak';
+    final digits = textStr.length;
 
-    return Container(
-      width: width,
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeOutCubic,
+      width: 31 + digits * 11.0,
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6),
         border: Border.all(color: streakColor.withValues(alpha: 0.5)),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TweenAnimationBuilder<Color?>(
-            duration: const Duration(milliseconds: 400),
-            tween: ColorTween(end: streakColor),
-            builder: (context, color, _) => Icon(
-              Icons.local_fire_department,
-              size: 15,
-              color: color,
+      child: ClipRect(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TweenAnimationBuilder<Color?>(
+              duration: const Duration(milliseconds: 500),
+              tween: ColorTween(end: streakColor),
+              builder: (context, color, _) => Icon(
+                Icons.local_fire_department,
+                size: 15,
+                color: color,
+              ),
             ),
-          ),
-          const SizedBox(width: 2),
-          AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 400),
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: streakColor,
+            const SizedBox(width: 2),
+            AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 500),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: streakColor,
+              ),
+              child: Text(textStr, key: ValueKey(streak), maxLines: 1),
             ),
-            child: Text(
-              textStr,
-              key: ValueKey(_displayedStreak),
-              maxLines: 1,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
