@@ -52,6 +52,15 @@ final developerModeProvider =
 final weekStartProvider =
     StateProvider<WeekStart>((ref) => SettingsService.getWeekStart());
 
+final seedColorProvider =
+    StateProvider<Color?>((ref) => SettingsService.getSeedColor());
+
+final navToolbarProvider =
+    StateProvider<List<NavItemId>>((ref) => SettingsService.getNavToolbar());
+
+final navFabProvider =
+    StateProvider<List<NavItemId>>((ref) => SettingsService.getNavFab());
+
 final dashboardSectionsProvider =
     StateNotifierProvider<DashboardSectionsNotifier, List<DashboardSection>>(
         (ref) {

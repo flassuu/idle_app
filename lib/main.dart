@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dynamic_color/dynamic_color.dart';
 
 import 'core/localization/app_localizations.dart';
 import 'core/router/app_router.dart';
@@ -22,17 +23,32 @@ class IDLEApp extends ConsumerWidget {
     final amoled = ref.watch(amoledModeProvider);
     final fonts = ref.watch(fontSettingsProvider);
     final locale = ref.watch(localeProvider);
+    final seedColor = ref.watch(seedColorProvider);
 
-    return MaterialApp.router(
-      title: 'IDLE',
-      locale: locale,
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(fonts: fonts, amoled: amoled),
-      darkTheme: AppTheme.dark(fonts: fonts, amoled: amoled),
-      themeMode: themeMode,
-      routerConfig: appRouterProvider,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
+    return DynamicColorBuilder(
+      builder: (lightDynamic, darkDynamic) {
+        return MaterialApp.router(
+          title: 'IDLE',
+          locale: locale,
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(
+            fonts: fonts,
+            amoled: amoled,
+            seedColor: seedColor,
+            dynamicScheme: seedColor == null ? lightDynamic : null,
+          ),
+          darkTheme: AppTheme.dark(
+            fonts: fonts,
+            amoled: amoled,
+            seedColor: seedColor,
+            dynamicScheme: seedColor == null ? darkDynamic : null,
+          ),
+          themeMode: themeMode,
+          routerConfig: appRouterProvider,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        );
+      },
     );
   }
 }

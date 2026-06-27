@@ -3,19 +3,33 @@ import 'package:flutter/material.dart';
 import '../settings/app_settings.dart';
 
 class AppTheme {
-  static ThemeData light({FontSettings? fonts, bool amoled = false}) {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF7C4DFF),
-      brightness: Brightness.light,
-    );
+  static const _defaultSeed = Color(0xFF7C4DFF);
+
+  static ThemeData light({
+    FontSettings? fonts,
+    bool amoled = false,
+    Color? seedColor,
+    ColorScheme? dynamicScheme,
+  }) {
+    final colorScheme = dynamicScheme ??
+        ColorScheme.fromSeed(
+          seedColor: seedColor ?? _defaultSeed,
+          brightness: Brightness.light,
+        );
     return _buildTheme(colorScheme, fonts: fonts, amoled: amoled);
   }
 
-  static ThemeData dark({FontSettings? fonts, bool amoled = false}) {
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF7C4DFF),
-      brightness: Brightness.dark,
-    );
+  static ThemeData dark({
+    FontSettings? fonts,
+    bool amoled = false,
+    Color? seedColor,
+    ColorScheme? dynamicScheme,
+  }) {
+    final colorScheme = dynamicScheme ??
+        ColorScheme.fromSeed(
+          seedColor: seedColor ?? _defaultSeed,
+          brightness: Brightness.dark,
+        );
     return _buildTheme(colorScheme, fonts: fonts, amoled: amoled);
   }
 

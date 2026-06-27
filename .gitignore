@@ -54,3 +54,6 @@ docs/
 /android/app/profile
 /android/app/release
 android/build/
+
+# Agent instructions (project-local, not part of the codebase)
+AGENTS.md

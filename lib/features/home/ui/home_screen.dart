@@ -902,34 +902,37 @@ class _HabitCell extends ConsumerWidget {
           children: [
             Row(
               children: [
-                InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => context.push('/habits/${habit.id}'),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 25,
-                        height: 25,
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(6),
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => context.push('/habits/${habit.id}'),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 25,
+                          height: 25,
+                          decoration: BoxDecoration(
+                            color: color.withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Icon(_habitIcon(habit.icon ?? 'favorite'),
+                              color: color, size: 15),
                         ),
-                        child: Icon(_habitIcon(habit.icon ?? 'favorite'),
-                            color: color, size: 15),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(habit.name,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodyMedium
-                              ?.copyWith(fontSize: 15),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
-                    ],
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(habit.name,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(fontSize: 15),
+                              maxLines: 1,
+                              softWrap: false,
+                              overflow: TextOverflow.fade),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const Spacer(),
                 _StreakBadge(
                     streak: streak,
                     todayDone: todayDone),
@@ -982,8 +985,7 @@ class _WeekSquares extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final nowDate = DateTime(now.year, now.month, now.day);
     final weekday = nowDate.weekday;
-    final firstDayOffset =
-        weekStart == WeekStart.monday ? 1 : 7;
+    final firstDayOffset = weekStart.weekday;
     final firstDay = nowDate
         .subtract(Duration(days: (weekday - firstDayOffset) % 7));
 

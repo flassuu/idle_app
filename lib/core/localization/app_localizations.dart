@@ -62,6 +62,18 @@ class AppLocalizations {
         locale: locale.languageCode,
       );
 
+  String get other => Intl.message(
+        'Other',
+        name: 'other',
+        locale: locale.languageCode,
+      );
+
+  String get settings => Intl.message(
+        'Settings',
+        name: 'settings',
+        locale: locale.languageCode,
+      );
+
   String get addTask => Intl.message(
         'Add task',
         name: 'addTask',
@@ -200,6 +212,8 @@ class AppLocalizations {
   String get ruHome => 'Главная';
   String get ruProjects => 'Проекты';
   String get ruStats => 'Статистика';
+  String get ruOther => 'Ещё';
+  String get ruSettings => 'Настройки';
   String get ruAddTask => 'Новая задача';
   String get ruNoTasks => 'Пока нет задач';
   String get ruNoTasksHint => 'Нажми + чтобы создать первую задачу';

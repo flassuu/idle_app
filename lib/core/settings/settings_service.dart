@@ -72,11 +72,41 @@ class SettingsService {
   static Future<void> setWeekStart(WeekStart w) =>
       _prefs.setInt('weekStart', w.index);
 
+  static List<NavItemId> getNavToolbar() {
+    final ids = _prefs.getStringList('navToolbar');
+    if (ids == null) return NavItemId.defaultToolbar;
+    return ids.map((id) => NavItemId.fromId(id)).toSet().toList();
+  }
+
+  static List<NavItemId> getNavFab() {
+    final ids = _prefs.getStringList('navFab');
+    if (ids == null) return NavItemId.defaultFab;
+    final fab = ids.map((id) => NavItemId.fromId(id)).toSet().toList();
+    final toolbar = getNavToolbar();
+    return fab.where((item) => !toolbar.contains(item)).toList();
+  }
+
+  static Future<void> setNavBarConfig(
+      List<String> toolbarIds, List<String> fabIds) async {
+    await _prefs.setStringList('navToolbar', toolbarIds);
+    await _prefs.setStringList('navFab', fabIds);
+  }
+
+  static Color? getSeedColor() {
+    final v = _prefs.getInt('seedColor');
+    return v != null ? Color(v) : null;
+  }
+
+  static Future<void> setSeedColor(Color? c) {
+    if (c != null) return _prefs.setInt('seedColor', c.toARGB32());
+    return _prefs.remove('seedColor');
+  }
+
   static List<DashboardSection> getDashboardSections() {
     final ids = _prefs.getStringList('dashboardSections');
     if (ids == null) return DashboardSection.values.toList();
     return ids
-        .map((id) => DashboardSection.values.firstWhere((s) => s.id == id))
+        .map((id) => DashboardSection.values.firstWhere((s) => s.id == id, orElse: () => DashboardSection.tasks))
         .toList();
   }
 
@@ -90,10 +120,10 @@ class SettingsService {
     final json = _prefs.getString('tileConfigs');
     if (json == null) return {};
     final Map<String, dynamic> decoded = jsonDecode(json);
-    return decoded.map((key, value) {
-      final section =
-          DashboardSection.values.firstWhere((s) => s.id == key);
-      return MapEntry(section, TileConfig.fromJson(value));
+    return decoded.entries.fold<Map<DashboardSection, TileConfig>>({}, (acc, e) {
+      final section = DashboardSection.values.where((s) => s.id == e.key).firstOrNull;
+      if (section != null) acc[section] = TileConfig.fromJson(e.value);
+      return acc;
     });
   }
 

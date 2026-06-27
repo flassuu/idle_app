@@ -54,7 +54,56 @@ enum DashboardSection {
   const DashboardSection(this.id, this.icon);
 }
 
-enum WeekStart { monday, sunday }
+enum WeekStart {
+  monday(DateTime.monday),
+  sunday(DateTime.sunday),
+  tuesday(DateTime.tuesday),
+  wednesday(DateTime.wednesday),
+  thursday(DateTime.thursday),
+  friday(DateTime.friday),
+  saturday(DateTime.saturday);
+
+  final int weekday;
+  const WeekStart(this.weekday);
+
+  String get label {
+    const names = ['Monday', 'Sunday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    return names[index];
+  }
+
+  bool get isMonday => this == WeekStart.monday;
+  bool get isSunday => this == WeekStart.sunday;
+}
+
+enum NavItemId {
+  tasks('tasks', 'Tasks', Icons.checklist_rounded),
+  home('home', 'Home', Icons.grid_view_rounded),
+  habits('habits', 'Habits', Icons.self_improvement_rounded),
+  projects('projects', 'Projects', Icons.folder_rounded),
+  pomodoro('pomodoro', 'Pomodoro', Icons.timer_rounded),
+  addictions('addictions', 'Addictions', Icons.block_rounded),
+  stats('stats', 'Stats', Icons.bar_chart_rounded),
+  settings('settings', 'Settings', Icons.settings_rounded);
+
+  final String id;
+  final String label;
+  final IconData icon;
+
+  const NavItemId(this.id, this.label, this.icon);
+
+  static NavItemId fromId(String id) {
+    if (id == 'bad_habits' || id == 'addictions') return NavItemId.addictions;
+    return NavItemId.values.firstWhere((e) => e.id == id, orElse: () => NavItemId.settings);
+  }
+  static const defaultToolbar = [NavItemId.tasks, NavItemId.home, NavItemId.habits];
+  static const defaultFab = [
+    NavItemId.projects,
+    NavItemId.pomodoro,
+    NavItemId.addictions,
+    NavItemId.stats,
+    NavItemId.settings,
+  ];
+}
 
 class TileConfig {
   final int? color;

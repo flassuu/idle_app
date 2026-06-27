@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-import '../../../core/settings/app_clock.dart';
-import '../../../core/settings/app_settings.dart';
 import '../../../core/settings/settings_providers.dart';
 import '../../../core/settings/settings_service.dart';
 
@@ -12,299 +11,257 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
-    final themeMode = ref.watch(themeModeProvider);
-    final amoled = ref.watch(amoledModeProvider);
-    final fonts = ref.watch(fontSettingsProvider);
-    final devMode = ref.watch(developerModeProvider);
-    final customDate = ref.watch(customDateProvider);
     final locale = ref.watch(localeProvider);
+    final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
-          // ── Personalization ──
-          Text('Personalization',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: colorScheme.primary, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 12),
-
-          // Theme
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Theme', style: Theme.of(context).textTheme.labelLarge),
-                  const SizedBox(height: 8),
-                  SegmentedButton<ThemeMode>(
-                    segments: const [
-                      ButtonSegment(value: ThemeMode.system, label: Text('Auto'), icon: Icon(Icons.brightness_auto, size: 16)),
-                      ButtonSegment(value: ThemeMode.light, label: Text('Light'), icon: Icon(Icons.light_mode, size: 16)),
-                      ButtonSegment(value: ThemeMode.dark, label: Text('Dark'), icon: Icon(Icons.dark_mode, size: 16)),
-                    ],
-                    selected: {themeMode},
-                    onSelectionChanged: (v) {
-                      ref.read(themeModeProvider.notifier).state = v.first;
-                      SettingsService.setThemeMode(v.first);
-                    },
-                  ),
-                ],
+          _sectionHeader(textTheme, colorScheme, 'NAVIGATION'),
+          const SizedBox(height: 4),
+          _SettingsCard(
+            colorScheme: colorScheme,
+            items: [
+              _SettingsTile(
+                icon: Icons.tune_rounded,
+                title: 'General',
+                onTap: () => context.push('/settings/general'),
               ),
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          // Amoled
-          Card(
-            child: SwitchListTile(
-              secondary: Icon(Icons.contrast, color: colorScheme.primary),
-              title: const Text('Amoled mode'),
-              subtitle: const Text('Pure black background in dark mode'),
-              value: amoled,
-              onChanged: (v) {
-                ref.read(amoledModeProvider.notifier).state = v;
-                SettingsService.setAmoledMode(v);
-              },
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          // Fonts
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Fonts', style: Theme.of(context).textTheme.labelLarge),
-                  const SizedBox(height: 12),
-                  _FontSelector(
-                    label: 'Heading 1',
-                    value: fonts.heading1,
-                    onChanged: (i) => ref.read(fontSettingsProvider.notifier).setHeading1(i),
-                  ),
-                  const SizedBox(height: 8),
-                  _FontSelector(
-                    label: 'Heading 2',
-                    value: fonts.heading2,
-                    onChanged: (i) => ref.read(fontSettingsProvider.notifier).setHeading2(i),
-                  ),
-                  const SizedBox(height: 8),
-                  _FontSelector(
-                    label: 'Body',
-                    value: fonts.body,
-                    onChanged: (i) => ref.read(fontSettingsProvider.notifier).setBody(i),
-                  ),
-                ],
+              _SettingsTile(
+                icon: Icons.dashboard_rounded,
+                title: 'Navigation bar',
+                onTap: () => context.push('/settings/navbar'),
               ),
-            ),
+              _SettingsTile(
+                icon: Icons.palette_rounded,
+                title: 'Appearance',
+                onTap: () => context.push('/settings/appearance'),
+              ),
+            ],
           ),
           const SizedBox(height: 24),
-
-          // ── Language ──
-          Text('Language',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: colorScheme.primary, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 12),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: Icon(Icons.language, color: colorScheme.primary),
-                  title: const Text('English'),
-                  trailing: locale == null || locale.languageCode == 'en'
-                      ? Icon(Icons.check, color: colorScheme.primary)
-                      : null,
-                  onTap: () {
-                    ref.read(localeProvider.notifier).state = const Locale('en');
-                    SettingsService.setLocale(const Locale('en'));
-                  },
-                ),
-                const Divider(height: 1, indent: 16, endIndent: 16),
-                ListTile(
-                  leading: Icon(Icons.language, color: colorScheme.primary),
-                  title: const Text('Русский'),
-                  trailing: locale?.languageCode == 'ru'
-                      ? Icon(Icons.check, color: colorScheme.primary)
-                      : null,
-                  onTap: () {
-                    ref.read(localeProvider.notifier).state = const Locale('ru');
-                    SettingsService.setLocale(const Locale('ru'));
-                  },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // ── Preferences ──
-          Text('Preferences',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: colorScheme.primary, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Start of week',
-                      style: Theme.of(context).textTheme.labelLarge),
-                  const SizedBox(height: 8),
-                  SegmentedButton<WeekStart>(
-                    segments: const [
-                      ButtonSegment(value: WeekStart.monday, label: Text('Monday')),
-                      ButtonSegment(value: WeekStart.sunday, label: Text('Sunday')),
-                    ],
-                    selected: {ref.watch(weekStartProvider)},
-                    onSelectionChanged: (v) {
-                      ref.read(weekStartProvider.notifier).state = v.first;
-                      SettingsService.setWeekStart(v.first);
-                    },
-                  ),
-                ],
+          _sectionHeader(textTheme, colorScheme, 'DATA'),
+          const SizedBox(height: 4),
+          _SettingsCard(
+            colorScheme: colorScheme,
+            items: [
+              _SettingsTile(
+                icon: Icons.backup_rounded,
+                title: 'Backup and restore',
+                onTap: () => context.push('/settings/backup'),
               ),
-            ),
-          ),
-          const SizedBox(height: 24),
-
-          // ── Developer ──
-          Text('Developer',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: colorScheme.primary, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 12),
-          Card(
-            child: SwitchListTile(
-              secondary: Icon(Icons.developer_mode, color: colorScheme.primary),
-              title: const Text('Developer mode'),
-              subtitle: const Text('Enable debug tools and overrides'),
-              value: devMode,
-              onChanged: (v) {
-                ref.read(developerModeProvider.notifier).state = v;
-                SettingsService.setDeveloperMode(v);
-              },
-            ),
-          ),
-          if (devMode) ...[
-            const SizedBox(height: 8),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Custom date & time',
-                        style: Theme.of(context).textTheme.labelLarge),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () async {
-                              final date = await showDatePicker(
-                                context: context,
-                                initialDate: customDate ?? DateTime.now(),
-                                firstDate: DateTime(2020),
-                                lastDate: DateTime(2030),
-                              );
-                              if (date != null) {
-                                ref.read(customDateProvider.notifier).state = date;
-                                SettingsService.setCustomDate(date);
-                              }
-                            },
-                            icon: const Icon(Icons.calendar_today, size: 18),
-                            label: Text(customDate != null
-                                ? '${customDate.day}.${customDate.month}.${customDate.year}'
-                                : 'Set date'),
-                          ),
-                        ),
-                        if (customDate != null) ...[
-                          const SizedBox(width: 8),
-                          IconButton(
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              ref.read(customDateProvider.notifier).state = null;
-                              SettingsService.setCustomDate(null);
-                            },
-                          ),
-                        ],
-                      ],
-                    ),
-                  ],
+              _SettingsTile(
+                icon: Icons.info_outline_rounded,
+                title: 'About',
+                onTap: () => showAboutDialog(
+                  context: context,
+                  applicationName: 'IDLE',
+                  applicationVersion: '0.4.0',
+                  applicationLegalese: '© 2026 IDLE Team',
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
           const SizedBox(height: 24),
-
-          // ── About ──
-          Text('About',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  color: colorScheme.primary, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 12),
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.info_outline, color: colorScheme.primary),
-              title: const Text('IDLE'),
-              subtitle: const Text('Version 0.4.0'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => showAboutDialog(
-                context: context,
-                applicationName: 'IDLE',
-                applicationVersion: '0.4.0',
-                applicationLegalese: '© 2026 IDLE Team',
+          _sectionHeader(textTheme, colorScheme, 'PREFERENCES'),
+          const SizedBox(height: 4),
+          _SettingsCard(
+            colorScheme: colorScheme,
+            items: [
+              _SettingsTile(
+                icon: Icons.language_rounded,
+                title: 'Language',
+                subtitleText: locale?.languageCode == 'ru' ? 'Русский' : 'English',
+                onTap: () => _showLanguageSheet(context, ref),
               ),
-            ),
+            ],
           ),
           const SizedBox(height: 32),
         ],
       ),
     );
   }
+
+  Widget _sectionHeader(TextTheme tt, ColorScheme cs, String label) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 4),
+      child: Text(
+        label,
+        style: tt.labelSmall?.copyWith(
+          color: cs.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.5,
+        ),
+      ),
+    );
+  }
+
+  void _showLanguageSheet(BuildContext context, WidgetRef ref) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final locale = ref.read(localeProvider);
+    showModalBottomSheet(
+      context: context,
+      useSafeArea: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 12),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+                child: Row(
+                  children: [
+                    Text(
+                      'Language',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.pop(ctx),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: Icon(Icons.check_circle,
+                  color: locale == null || locale.languageCode == 'en'
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                ),
+                title: const Text('English'),
+                onTap: () {
+                  ref.read(localeProvider.notifier).state = const Locale('en');
+                  SettingsService.setLocale(const Locale('en'));
+                  Navigator.pop(ctx);
+                },
+              ),
+              ListTile(
+                leading: Icon(Icons.check_circle,
+                  color: locale?.languageCode == 'ru'
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                ),
+                title: const Text('Русский'),
+                onTap: () {
+                  ref.read(localeProvider.notifier).state = const Locale('ru');
+                  SettingsService.setLocale(const Locale('ru'));
+                  Navigator.pop(ctx);
+                },
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
-class _FontSelector extends StatelessWidget {
-  final String label;
-  final String value;
-  final ValueChanged<int> onChanged;
+// ── Settings card group ──
 
-  const _FontSelector({
-    required this.label,
-    required this.value,
-    required this.onChanged,
+class _SettingsCard extends StatelessWidget {
+  final ColorScheme colorScheme;
+  final List<_SettingsTile> items;
+
+  const _SettingsCard({
+    required this.colorScheme,
+    required this.items,
   });
 
   @override
   Widget build(BuildContext context) {
-    final idx = fontChoices.indexWhere((f) => f.family == value).clamp(0, fontChoices.length - 1);
-    return Row(
-      children: [
-        SizedBox(
-          width: 100,
-          child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: DropdownButtonFormField<int>(
-            initialValue: idx,
-            decoration: const InputDecoration(
-              border: OutlineInputBorder(),
-              isDense: true,
-              contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    return Container(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: List.generate(items.length * 2 - 1, (i) {
+          if (i.isOdd) {
+            return Divider(
+              height: 1,
+              thickness: 1,
+              indent: 54,
+              endIndent: 0,
+              color: colorScheme.outlineVariant.withValues(alpha: 0.4),
+            );
+          }
+          return items[i ~/ 2];
+        }),
+      ),
+    );
+  }
+}
+
+// ── Settings tile ──
+
+class _SettingsTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitleText;
+  final VoidCallback? onTap;
+
+  const _SettingsTile({
+    required this.icon,
+    required this.title,
+    this.subtitleText,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Icon(icon, size: 22, color: colorScheme.onSurfaceVariant),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title, style: textTheme.bodyLarge),
+                  if (subtitleText != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        subtitleText!,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
-            items: List.generate(fontChoices.length, (i) => DropdownMenuItem(
-              value: i,
-              child: Text(fontChoices[i].label, style: TextStyle(fontFamily: fontChoices[i].family)),
-            )),
-            onChanged: (v) {
-              if (v != null) onChanged(v);
-            },
-          ),
+            if (onTap != null)
+              Icon(Icons.chevron_right,
+                  size: 20, color: colorScheme.onSurfaceVariant),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
