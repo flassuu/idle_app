@@ -22,7 +22,7 @@ import '../../features/settings/ui/backup_restore_screen.dart';
 import '../../features/stats/ui/stats_screen.dart';
 import '../../features/pomodoro/ui/projects_screen.dart';
 import '../../features/pomodoro/ui/pomodoro_screen.dart';
-import '../../features/bad_habits/ui/bad_habits_screen.dart';
+import '../../features/bad_habits/ui/addictions_screen.dart';
 
 GoRoute _route(String path, Widget Function(GoRouterState) builder, {List<GoRoute>? subRoutes}) {
   return GoRoute(
@@ -420,7 +420,6 @@ class _AnimatedNavItem extends StatelessWidget {
   final VoidCallback onTap;
 
   const _AnimatedNavItem({
-    super.key,
     required this.icon,
     required this.label,
     required this.isSelected,
@@ -579,7 +578,6 @@ class _SpeedDialItem extends StatelessWidget {
   final VoidCallback onTap;
 
   const _SpeedDialItem({
-    super.key,
     required this.animation,
     required this.icon,
     required this.label,
