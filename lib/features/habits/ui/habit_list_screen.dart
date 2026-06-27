@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/localization/app_localizations.dart';
 import '../../../core/settings/app_clock.dart';
+import '../../../shared/widgets/smooth_appear_animation.dart';
 import '../models/habit.dart';
 import '../providers/habit_providers.dart';
 import '../repository/habit_repository.dart';
@@ -30,8 +31,17 @@ class _HabitListScreenState extends ConsumerState<HabitListScreen>
     final now = ref.watch(appClockNowProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.habits)),
-      body: habitsAsync.when(
+      appBar: AppBar(
+        title: SmoothAppearAnimation(
+          delayMs: 50,
+          slideY: -8,
+          child: Text(l10n.habits),
+        ),
+      ),
+      body: SmoothAppearAnimation(
+        delayMs: 120,
+        slideY: 20,
+        child: habitsAsync.when(
         data: (habits) {
           if (habits.isEmpty) {
             return Center(
@@ -42,11 +52,11 @@ class _HabitListScreenState extends ConsumerState<HabitListScreen>
                       size: 64,
                       color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4)),
                   const SizedBox(height: 16),
-                  Text('No habits yet',
+                  Text(l10n.noHabitsYet,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           color: colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 8),
-                  Text('Tap + to create your first habit',
+                  Text(l10n.createFirstHabitHint,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: colorScheme.onSurfaceVariant
                               .withValues(alpha: 0.6))),
@@ -80,16 +90,21 @@ class _HabitListScreenState extends ConsumerState<HabitListScreen>
         error: (e, _) => Center(child: Text('Error: $e')),
         loading: () => const Center(child: CircularProgressIndicator()),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'add_habit',
-        onPressed: () => _showCreateSheet(context),
-        icon: const Icon(Icons.add),
-        label: const Text('New habit'),
+      ),
+      floatingActionButton: SmoothAppearAnimation(
+        delayMs: 240,
+        slideY: 24,
+        child: FloatingActionButton.extended(
+          heroTag: 'add_habit',
+          onPressed: () => _showCreateSheet(context, l10n),
+          icon: const Icon(Icons.add),
+          label: Text(l10n.newHabit),
+        ),
       ),
     );
   }
 
-  void _showCreateSheet(BuildContext context) {
+  void _showCreateSheet(BuildContext context, AppLocalizations l10n) {
     final nameController = TextEditingController();
     var selectedColor = 0xFF7C4DFF;
     var selectedIcon = 'favorite';
@@ -113,19 +128,19 @@ class _HabitListScreenState extends ConsumerState<HabitListScreen>
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('New habit',
+                    Text(l10n.newHabit,
                         style: Theme.of(context).textTheme.titleLarge),
                     const SizedBox(height: 16),
                     TextField(
                       controller: nameController,
                       autofocus: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Habit name',
+                      decoration: InputDecoration(
+                        labelText: l10n.habitName,
                         border: OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Text('Color', style: Theme.of(context).textTheme.labelLarge),
+                    Text(l10n.color, style: Theme.of(context).textTheme.labelLarge),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -162,7 +177,7 @@ class _HabitListScreenState extends ConsumerState<HabitListScreen>
                           .toList(),
                     ),
                     const SizedBox(height: 16),
-                    Text('Icon', style: Theme.of(context).textTheme.labelLarge),
+                    Text(l10n.icon, style: Theme.of(context).textTheme.labelLarge),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
@@ -196,7 +211,7 @@ class _HabitListScreenState extends ConsumerState<HabitListScreen>
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(double.infinity, 48),
                       ),
-                      child: const Text('Create habit'),
+                      child: Text(l10n.createHabit),
                     ),
                   ],
                 ),
@@ -242,6 +257,7 @@ class _HabitTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final color = habit.colorValue;
     final isCompleted = ref.watch(habitTodayStatusProvider(habit.id));
 
@@ -302,7 +318,7 @@ class _HabitTile extends ConsumerWidget {
                         color: Colors.green.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(16),
                       ),
-                      child: const Text('Done',
+                      child: Text(l10n.done,
                           style: TextStyle(
                               color: Colors.green,
                               fontSize: 12,

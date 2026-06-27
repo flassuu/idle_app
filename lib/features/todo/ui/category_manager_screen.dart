@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_localizations.dart';
 import '../providers/todo_providers.dart';
 
 class CategoryManagerScreen extends ConsumerWidget {
@@ -8,18 +9,19 @@ class CategoryManagerScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final categoriesAsync = ref.watch(categoryListProvider);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text('Categories'),
+        title: Text(l10n.categories),
       ),
       body: categoriesAsync.when(
         data: (categories) {
           if (categories.isEmpty) {
             return Center(
               child: Text(
-                'No categories yet',
+                l10n.noCategoriesYet,
                 style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -54,29 +56,29 @@ class CategoryManagerScreen extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'add_category',
-        onPressed: () => _showCreateDialog(context, ref),
+        onPressed: () => _showCreateDialog(context, ref, l10n),
         child: const Icon(Icons.add),
       ),
     );
   }
 
-  void _showCreateDialog(BuildContext context, WidgetRef ref) {
+  void _showCreateDialog(BuildContext context, WidgetRef ref, AppLocalizations l10n) {
     final controller = TextEditingController();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('New category'),
+        title: Text(l10n.newCategory),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Category name',
+          decoration: InputDecoration(
+            hintText: l10n.categoryName,
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () {
@@ -86,7 +88,7 @@ class CategoryManagerScreen extends ConsumerWidget {
                 Navigator.of(ctx).pop();
               }
             },
-            child: const Text('Create'),
+            child: Text(l10n.create),
           ),
         ],
       ),

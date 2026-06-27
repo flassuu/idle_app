@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../core/settings/settings_providers.dart';
 import '../../../core/settings/settings_service.dart';
@@ -12,9 +13,10 @@ class GeneralSettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final weekStart = ref.watch(weekStartProvider);
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('General')),
+      appBar: AppBar(title: Text(l10n.general)),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
@@ -23,7 +25,7 @@ class GeneralSettingsScreen extends ConsumerWidget {
             items: [
               _SettingsTile(
                 icon: Icons.calendar_month_rounded,
-                title: 'Start of week',
+                title: l10n.startOfWeek,
                 subtitleText: weekStart.label,
                 onTap: () => _showWeekStartSheet(context, ref),
               ),
@@ -38,6 +40,7 @@ class GeneralSettingsScreen extends ConsumerWidget {
   void _showWeekStartSheet(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final current = ref.read(weekStartProvider);
+    final l10n = AppLocalizations.of(context);
     showModalBottomSheet(
       context: context,
       useSafeArea: true,
@@ -58,7 +61,7 @@ class GeneralSettingsScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
                 child: Row(
                   children: [
-                    Text('Start of week', style: Theme.of(context).textTheme.titleLarge),
+                    Text(l10n.startOfWeek, style: Theme.of(context).textTheme.titleLarge),
                     const Spacer(),
                     IconButton(
                       icon: const Icon(Icons.close_rounded),

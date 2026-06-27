@@ -14,6 +14,7 @@ import '../../habits/providers/habit_providers.dart';
 import '../../habits/repository/habit_repository.dart';
 import '../../todo/models/task.dart';
 import '../../../core/router/app_router.dart';
+import '../../../shared/widgets/smooth_appear_animation.dart';
 import '../../todo/providers/todo_providers.dart';
 
 // ── custom scroll behavior: allow overscroll on Android ──
@@ -56,6 +57,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _deleteTile(DashboardSection section) {
+    final l10n = AppLocalizations.of(context);
     final sections = ref.read(dashboardSectionsProvider);
     final index = sections.indexOf(section);
     final title = _tileTitle(section);
@@ -71,7 +73,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         backgroundColor: colorScheme.surfaceContainerHigh,
         foregroundColor: colorScheme.onSurface,
         accentColor: colorScheme.primary,
-        content: Text('"$title" removed'),
+        content: Text('$title ${l10n.tileRemoved}'),
         onUndo: () {
           ref.read(dashboardSectionsProvider.notifier)
               .insertAt(section, index);
@@ -97,20 +99,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       < 17 => l10n.greetingAfternoon,
       _ => l10n.greetingEvening,
     };
-    const dayNames = [
-      'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
-      'Sunday'
-    ];
-    const monthNames = [
-      'January', 'February', 'March', 'April', 'May', 'June', 'July',
-      'August', 'September', 'October', 'November', 'December'
-    ];
+    final dayNames = l10n.dayNames;
+    final monthNames = l10n.monthNames;
     final dateStr =
         '${dayNames[now.weekday - 1]}, ${monthNames[now.month - 1]} ${now.day}';
 
     return Scaffold(
       appBar: AppBar(
-        title: Column(
+        title: SmoothAppearAnimation(
+          delayMs: 50,
+          slideY: -8,
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(greeting,
@@ -121,14 +120,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     color: colorScheme.onSurfaceVariant)),
           ],
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => context.push('/settings'),
-          ),
-        ],
+        ),
       ),
-      body: sections.isEmpty
+      body: SmoothAppearAnimation(
+        delayMs: 120,
+        slideY: 20,
+        child: sections.isEmpty
           ? Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -137,14 +134,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       size: 64,
                       color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3)),
                   const SizedBox(height: 12),
-                  Text('No tiles',
+                  Text(l10n.noTiles,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                           color: colorScheme.onSurfaceVariant)),
                   const SizedBox(height: 16),
                   FilledButton.icon(
                     onPressed: () => _showAddSheet(context),
                     icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Add tile'),
+                    label: Text(l10n.addTile),
                   ),
                 ],
               ),
@@ -190,8 +187,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                         itemBuilder: (ctx, index) {
                           final section = sections[index];
-                          return _SwipeableTile(
+                          return SmoothAppearAnimation(
                             key: ValueKey(section),
+                            delayMs: 80 + index * 40,
+                            slideY: 20,
+                            child: _SwipeableTile(
                             section: section,
                             onDelete: () => _deleteTile(section),
                             onSettings: () =>
@@ -200,6 +200,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               section: section,
                               now: now,
                             ),
+                          ),
                           );
                         },
                       ),
@@ -224,7 +225,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 ? () => _showAddSheet(context)
                                 : null,
                             icon: const Icon(Icons.add),
-                            label: const Text('Add tile'),
+                            label: Text(l10n.addTile),
                           ),
                         ),
                       ),
@@ -233,10 +234,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
               ],
             ),
+          ),
     );
   }
 
   void _showTileSettings(DashboardSection section) {
+    final l10n = AppLocalizations.of(context);
     final colorScheme = Theme.of(context).colorScheme;
     final configs = ref.read(tileConfigProvider);
     final config = configs[section] ?? const TileConfig();
@@ -267,7 +270,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
                 const SizedBox(height: 20),
                 // Color tint
-                Text('Color tint',
+                Text(l10n.colorTint,
                     style: Theme.of(context).textTheme.labelLarge),
                 const SizedBox(height: 8),
                 Wrap(
@@ -324,7 +327,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ),
                 const SizedBox(height: 20),
                 // Tile height
-                Text('Tile height',
+                Text(l10n.tileHeight,
                     style: Theme.of(context).textTheme.labelLarge),
                 const SizedBox(height: 8),
                 Row(
@@ -347,7 +350,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 : colorScheme.outline,
                           ),
                         ),
-                        child: Text('Auto',
+                        child: Text(l10n.auto,
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
                               color: isAuto
@@ -373,7 +376,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     SizedBox(
                       width: 48,
                       child: Text(
-                        isAuto ? 'Auto' : '${heightValue.round()}',
+                        isAuto ? l10n.auto : '${heightValue.round()}',
                         style: Theme.of(context)
                             .textTheme
                             .bodySmall,
@@ -393,7 +396,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           section, isAuto ? null : heightValue);
                       Navigator.pop(ctx);
                     },
-                    child: const Text('Save'),
+                    child: Text(l10n.save),
                   ),
                 ),
               ],
@@ -418,11 +421,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   ];
 
   void _showAddSheet(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final available =
         ref.read(dashboardSectionsProvider.notifier).available;
     if (available.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('All tiles are already added')),
+        SnackBar(content: Text(l10n.allTilesAdded)),
       );
       return;
     }
@@ -434,7 +438,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Text('Add tile',
+              child: Text(l10n.addTile,
                   style: Theme.of(context).textTheme.titleMedium),
             ),
             ...available.map((s) => ListTile(
@@ -456,22 +460,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   String _tileTitle(DashboardSection s) {
+    final l10n = AppLocalizations.of(context);
     return switch (s) {
-      DashboardSection.tasks => 'Tasks',
-      DashboardSection.habits => 'Habits',
-      DashboardSection.pomodoro => 'Pomodoro',
-      DashboardSection.badHabits => 'Bad Habits',
-      DashboardSection.statistics => 'Statistics',
+      DashboardSection.tasks => l10n.tasks,
+      DashboardSection.habits => l10n.habits,
+      DashboardSection.pomodoro => l10n.pomodoro,
+      DashboardSection.badHabits => l10n.badHabits,
+      DashboardSection.statistics => l10n.statistics,
     };
   }
 
   String _tileSubtitle(DashboardSection s) {
+    final l10n = AppLocalizations.of(context);
     return switch (s) {
-      DashboardSection.tasks => 'Today\'s tasks',
-      DashboardSection.habits => 'Daily tracking',
-      DashboardSection.pomodoro => 'Coming soon',
-      DashboardSection.badHabits => 'Coming soon',
-      DashboardSection.statistics => 'Coming soon',
+      DashboardSection.tasks => l10n.todayTasks,
+      DashboardSection.habits => l10n.dailyTracking,
+      DashboardSection.pomodoro => l10n.comingSoon,
+      DashboardSection.badHabits => l10n.comingSoon,
+      DashboardSection.statistics => l10n.comingSoon,
     };
   }
 }
@@ -670,7 +676,7 @@ class _TileCard extends ConsumerWidget {
                           size: 22,
                           color: colorScheme.primary),
                       const SizedBox(width: 10),
-                      Text(_title(),
+                      Text(_title(context),
                           style: Theme.of(context)
                               .textTheme
                               .titleLarge
@@ -697,13 +703,14 @@ class _TileCard extends ConsumerWidget {
     };
   }
 
-  String _title() {
+  String _title(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return switch (section) {
-      DashboardSection.tasks => 'Tasks',
-      DashboardSection.habits => 'Habits',
-      DashboardSection.pomodoro => 'Pomodoro',
-      DashboardSection.badHabits => 'Bad Habits',
-      DashboardSection.statistics => 'Statistics',
+      DashboardSection.tasks => l10n.tasks,
+      DashboardSection.habits => l10n.habits,
+      DashboardSection.pomodoro => l10n.pomodoro,
+      DashboardSection.badHabits => l10n.badHabits,
+      DashboardSection.statistics => l10n.statistics,
     };
   }
 }
@@ -716,13 +723,14 @@ class _PlaceholderContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Row(
       children: [
         Icon(Icons.construction,
             size: 14,
             color: Theme.of(context).colorScheme.onSurfaceVariant),
         const SizedBox(width: 6),
-        Text('Under development',
+        Text(l10n.underDevelopment,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant)),
       ],
@@ -742,6 +750,8 @@ class _TasksContent extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final tasksAsync = ref.watch(todayTasksProvider);
 
+    final l10n = AppLocalizations.of(context);
+
     return tasksAsync.when(
       data: (tasks) {
         final todayStart = DateTime(now.year, now.month, now.day);
@@ -753,7 +763,7 @@ class _TasksContent extends ConsumerWidget {
         }).toList();
 
         if (todayTasks.isEmpty) {
-          return Text('No tasks for today',
+          return Text(l10n.noTasksForToday,
               style: TextStyle(color: colorScheme.onSurfaceVariant));
         }
 
@@ -768,7 +778,7 @@ class _TasksContent extends ConsumerWidget {
               color: colorScheme.primary,
             ),
             const SizedBox(height: 6),
-            Text('$completed/${todayTasks.length} completed',
+            Text('$completed/${todayTasks.length} ${l10n.completedFormat}',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colorScheme.onSurfaceVariant)),
             const SizedBox(height: 6),
@@ -838,10 +848,12 @@ class _HabitsContent extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final habitsAsync = ref.watch(habitListProvider);
 
+    final l10n = AppLocalizations.of(context);
+
     return habitsAsync.when(
       data: (habits) {
         if (habits.isEmpty) {
-          return Text('No habits yet',
+          return Text(l10n.noHabitsYet,
               style:
                   TextStyle(color: colorScheme.onSurfaceVariant));
         }
@@ -1046,6 +1058,7 @@ class _MarkButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
     final isCompleted =
         ref.watch(habitTodayStatusProvider(habitId));
     return SizedBox(
@@ -1062,7 +1075,7 @@ class _MarkButton extends ConsumerWidget {
               : null,
         ),
         child: Text(
-          isCompleted ? 'Done' : 'Mark',
+          isCompleted ? l10n.done : l10n.mark,
           style: TextStyle(
               fontSize: 15,
               color: isCompleted ? Colors.green : null),
@@ -1245,6 +1258,7 @@ class _AutoDismissSnackbarState extends State<_AutoDismissSnackbar>
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final bottomInset = MediaQuery.of(context).padding.bottom + 80;
     return Positioned(
       bottom: 8 + bottomInset,
@@ -1285,7 +1299,7 @@ class _AutoDismissSnackbarState extends State<_AutoDismissSnackbar>
                         widget.onUndo();
                         _dismiss(-1);
                       },
-                      child: const Text('Undo'),
+                      child: Text(l10n.undo),
                     ),
                   ],
                 ),

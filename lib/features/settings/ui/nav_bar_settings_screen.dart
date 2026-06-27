@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../core/settings/settings_providers.dart';
 import '../../../core/settings/settings_service.dart';
@@ -64,21 +65,22 @@ class _NavBarSettingsScreenState extends ConsumerState<NavBarSettingsScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Navigation bar')),
+      appBar: AppBar(title: Text(l10n.navigationBar)),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
-          _zoneChip(Icons.widgets_rounded, 'Toolbar', _toolbar.length, _maxToolbar,
+          _zoneChip(Icons.widgets_rounded, l10n.toolbar, _toolbar.length, _maxToolbar,
               cs.surfaceContainer, cs.onSurfaceVariant, cs, tt),
           const SizedBox(height: 4),
-          _zoneChip(Icons.speed_rounded, 'FABs', _fab.length, null,
+          _zoneChip(Icons.speed_rounded, l10n.fab, _fab.length, null,
               cs.primaryContainer, cs.onPrimaryContainer, cs, tt),
           const SizedBox(height: 24),
-          _reorderCard('Toolbar', _toolbar, true, cs, tt),
+          _reorderCard(l10n.toolbar, _toolbar, true, cs, tt, l10n),
           const SizedBox(height: 8),
-          _reorderCard('FABs', _fab, false, cs, tt),
+          _reorderCard(l10n.fab, _fab, false, cs, tt, l10n),
           const SizedBox(height: 32),
         ],
       ),
@@ -106,7 +108,7 @@ class _NavBarSettingsScreenState extends ConsumerState<NavBarSettingsScreen> {
   }
 
   Widget _reorderCard(
-      String label, List<NavItemId> list, bool isToolbar, ColorScheme cs, TextTheme tt) {
+      String label, List<NavItemId> list, bool isToolbar, ColorScheme cs, TextTheme tt, AppLocalizations l10n) {
     return Container(
       decoration: BoxDecoration(
         color: cs.surfaceContainerLow,
@@ -124,14 +126,14 @@ class _NavBarSettingsScreenState extends ConsumerState<NavBarSettingsScreen> {
                         color: cs.onSurfaceVariant,
                         fontWeight: FontWeight.w600)),
                 const Spacer(),
-                Text('${list.length} items',
+                Text('${list.length} ${l10n.items}',
                     style: tt.labelSmall?.copyWith(
                         color: cs.onSurfaceVariant.withValues(alpha: 0.5))),
               ],
             ),
           ),
           for (int i = 0; i < list.length; i++)
-            _reorderItem(list[i], i, list.length, isToolbar, cs, tt),
+            _reorderItem(list[i], i, list.length, isToolbar, cs, tt, l10n),
           const SizedBox(height: 4),
         ],
       ),
@@ -139,7 +141,7 @@ class _NavBarSettingsScreenState extends ConsumerState<NavBarSettingsScreen> {
   }
 
   Widget _reorderItem(
-      NavItemId item, int index, int total, bool isToolbar, ColorScheme cs, TextTheme tt) {
+      NavItemId item, int index, int total, bool isToolbar, ColorScheme cs, TextTheme tt, AppLocalizations l10n) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       child: Container(
@@ -164,7 +166,7 @@ class _NavBarSettingsScreenState extends ConsumerState<NavBarSettingsScreen> {
                       : () => _reorder(
                           isToolbar ? _toolbar : _fab, index, index - 1),
                   visualDensity: VisualDensity.compact,
-                  tooltip: 'Move up',
+                  tooltip: l10n.moveUp,
                 ),
                 IconButton(
                   icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 20),
@@ -173,7 +175,7 @@ class _NavBarSettingsScreenState extends ConsumerState<NavBarSettingsScreen> {
                       : () => _reorder(
                           isToolbar ? _toolbar : _fab, index, index + 1),
                   visualDensity: VisualDensity.compact,
-                  tooltip: 'Move down',
+                  tooltip: l10n.moveDown,
                 ),
                 const SizedBox(width: 4),
                 Icon(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/settings/app_clock.dart';
 import '../models/habit.dart';
 import '../providers/habit_providers.dart';
@@ -92,6 +93,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     final logsAsync = ref.watch(habitLogsProvider(widget.id));
     final streak = ref.watch(habitStreakProvider(widget.id));
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
     const monthNames = [
       'January', 'February', 'March', 'April', 'May', 'June',
       'July', 'August', 'September', 'October', 'November', 'December'
@@ -138,7 +140,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
 
         return Scaffold(
           appBar: AppBar(
-            title: Text(_isEditing ? 'Edit Habit' : habit.name),
+            title: Text(_isEditing ? l10n.editHabit : habit.name),
             actions: [
               if (_isEditing)
                 IconButton(
@@ -169,8 +171,8 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: _isEditing
-                      ? _editHeader(habit, colorScheme)
-                      : _viewHeader(habit, colorScheme),
+                      ? _editHeader(habit, colorScheme, l10n)
+                      : _viewHeader(habit, colorScheme, l10n),
                 ),
               ),
               const SizedBox(height: 12),
@@ -183,7 +185,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Statistics',
+                        Text(l10n.statistics,
                             style: Theme.of(context)
                                 .textTheme
                                 .labelLarge),
@@ -191,10 +193,10 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                         Row(
                           children: [
                             _statItem(Icons.check_circle_outline,
-                                '${monthLogs.length}', 'this month'),
+                                '${monthLogs.length}', l10n.thisMonth),
                             const SizedBox(width: 16),
                             _statItem(Icons.calendar_view_week,
-                                '$thisWeekCount', 'this week'),
+                                '$thisWeekCount', l10n.thisWeek),
                           ],
                         ),
                         const SizedBox(height: 8),
@@ -202,10 +204,10 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                           children: [
                             _statItem(Icons.trending_up,
                                 '${(completionRate * 100).round()}%',
-                                'completion'),
+                                l10n.completion),
                             const SizedBox(width: 16),
                             _statItem(Icons.local_fire_department,
-                                '$streak', 'day streak'),
+                                '$streak', l10n.dayStreak),
                           ],
                         ),
                       ],
@@ -270,7 +272,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Notes',
+                          Text(l10n.notes,
                               style: Theme.of(context)
                                   .textTheme
                                   .labelMedium
@@ -295,11 +297,11 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                             : Icons.unarchive,
                         color: colorScheme.primary),
                     title: Text(habit.isActive
-                        ? 'Archive habit'
-                        : 'Activate habit'),
+                        ? l10n.archiveHabit
+                        : l10n.activateHabit),
                     subtitle: Text(habit.isActive
-                        ? 'Hide from main list'
-                        : 'Show in main list'),
+                        ? l10n.hideFromMainList
+                        : l10n.showInMainList),
                     value: !habit.isActive,
                     onChanged: (v) async {
                       await ref
@@ -314,7 +316,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                 const SizedBox(height: 12),
 
                 // Log history
-                Text('History',
+                Text(l10n.history,
                     style:
                         Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 8),
@@ -343,14 +345,14 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
                 TextField(
                   controller: _notesController,
                   maxLines: 5,
-                  decoration: const InputDecoration(
-                    labelText: 'Notes',
+                  decoration: InputDecoration(
+                    labelText: l10n.notes,
                     border: OutlineInputBorder(),
-                    hintText: 'Add notes...',
+                    hintText: l10n.addNotes,
                   ),
                 ),
                 const SizedBox(height: 16),
-                _editSettings(habit, colorScheme),
+                _editSettings(habit, colorScheme, l10n),
               ],
             ],
           ),
@@ -363,7 +365,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     );
   }
 
-  Widget _viewHeader(Habit habit, ColorScheme colorScheme) {
+  Widget _viewHeader(Habit habit, ColorScheme colorScheme, AppLocalizations l10n) {
     return Column(
       children: [
         Container(
@@ -382,9 +384,9 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
         const SizedBox(height: 4),
         Text(
           switch (habit.frequencyType) {
-            FrequencyType.daily => 'Daily',
-            FrequencyType.weekly => 'Weekly',
-            FrequencyType.custom => 'Custom',
+            FrequencyType.daily => l10n.daily,
+            FrequencyType.weekly => l10n.weekly,
+            FrequencyType.custom => l10n.custom,
           },
           style: Theme.of(context)
               .textTheme
@@ -395,7 +397,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     );
   }
 
-  Widget _editHeader(Habit habit, ColorScheme colorScheme) {
+  Widget _editHeader(Habit habit, ColorScheme colorScheme, AppLocalizations l10n) {
     return Column(
       children: [
         TextField(
@@ -410,9 +412,9 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
         const SizedBox(height: 4),
         Text(
           switch (habit.frequencyType) {
-            FrequencyType.daily => 'Daily',
-            FrequencyType.weekly => 'Weekly',
-            FrequencyType.custom => 'Custom',
+            FrequencyType.daily => l10n.daily,
+            FrequencyType.weekly => l10n.weekly,
+            FrequencyType.custom => l10n.custom,
           },
           style: Theme.of(context)
               .textTheme
@@ -423,11 +425,11 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
     );
   }
 
-  Widget _editSettings(Habit habit, ColorScheme colorScheme) {
+  Widget _editSettings(Habit habit, ColorScheme colorScheme, AppLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Color',
+        Text(l10n.color,
             style: Theme.of(context).textTheme.labelLarge),
         const SizedBox(height: 8),
         Wrap(
@@ -464,7 +466,7 @@ class _HabitDetailScreenState extends ConsumerState<HabitDetailScreen> {
               .toList(),
         ),
         const SizedBox(height: 16),
-        Text('Icon',
+        Text(l10n.icon,
             style: Theme.of(context).textTheme.labelLarge),
         const SizedBox(height: 8),
         Wrap(

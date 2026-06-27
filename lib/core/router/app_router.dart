@@ -2,11 +2,13 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../settings/app_settings.dart';
 import '../settings/settings_providers.dart';
+import '../../shared/widgets/smooth_appear_animation.dart';
 
 import '../../features/todo/ui/todo_list_screen.dart';
 import '../../features/todo/ui/todo_detail_screen.dart';
@@ -158,11 +160,18 @@ class _MainShellState extends ConsumerState<_MainShell>
   }
 
   void _navigateTo(NavItemId item) {
-    _captureAndGo(_routeForItem(item), _transitionDirection(item));
+    final route = _routeForItem(item);
+    final currentPath = GoRouterState.of(context).uri.toString();
+    if (route == currentPath) return;
+    _captureAndGo(route, _transitionDirection(item));
   }
 
   void _onToolbarTap(NavItemId item) {
-    _captureAndGo(_routeForItem(item), _transitionDirection(item));
+    final route = _routeForItem(item);
+    final currentPath = GoRouterState.of(context).uri.toString();
+    if (route == currentPath) return;
+    HapticFeedback.selectionClick();
+    _captureAndGo(route, _transitionDirection(item));
   }
 
   void _swipeNavigate(int offset) {
@@ -249,6 +258,7 @@ class _MainShellState extends ConsumerState<_MainShell>
   }
 
   void _toggleFabMenu() {
+    HapticFeedback.lightImpact();
     final fabCount = ref.read(navFabProvider).length;
     _syncFabAnimations(fabCount);
     setState(() => _isFabMenuOpen = !_isFabMenuOpen);
@@ -260,6 +270,7 @@ class _MainShellState extends ConsumerState<_MainShell>
   }
 
   void _closeFabMenuThen(VoidCallback? action) {
+    HapticFeedback.selectionClick();
     _fabAnimController.stop();
     _fabAnimController.reset();
     setState(() => _isFabMenuOpen = false);
@@ -339,7 +350,7 @@ class _MainShellState extends ConsumerState<_MainShell>
           SlideTransition(
             position: Tween<Offset>(
               begin: Offset.zero,
-              end: isLeft ? const Offset(-0.3, 0) : const Offset(0.3, 0),
+              end: isLeft ? const Offset(-1.0, 0) : const Offset(1.0, 0),
             ).animate(CurvedAnimation(
               parent: _transitionCtrl,
               curve: Curves.easeInOutCubic,
@@ -351,7 +362,7 @@ class _MainShellState extends ConsumerState<_MainShell>
           ),
           SlideTransition(
             position: Tween<Offset>(
-              begin: isLeft ? const Offset(1, 0) : const Offset(-1, 0),
+              begin: isLeft ? const Offset(1.0, 0) : const Offset(-1.0, 0),
               end: Offset.zero,
             ).animate(CurvedAnimation(
               parent: _transitionCtrl,
@@ -400,9 +411,14 @@ class _MainShellState extends ConsumerState<_MainShell>
               ),
             ),
             const SizedBox(width: 12),
-            _FabButton(
-              isOpen: _isFabMenuOpen,
-              onTap: _toggleFabMenu,
+            SmoothAppearAnimation(
+              delayMs: 120,
+              slideX: 24,
+              slideY: 24,
+              child: _FabButton(
+                isOpen: _isFabMenuOpen,
+                onTap: _toggleFabMenu,
+              ),
             ),
           ],
         ),
@@ -594,7 +610,7 @@ class _SpeedDialItem extends StatelessWidget {
         return Opacity(
           opacity: value,
           child: Transform.translate(
-            offset: Offset(0, 60 * (1 - value)),
+            offset: Offset(40 * (1 - value), 60 * (1 - value)),
             child: Transform.scale(
               scale: 0.1 + 0.9 * value,
               child: child,

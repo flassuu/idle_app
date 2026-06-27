@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../core/localization/app_localizations.dart';
+
 class BackupRestoreScreen extends ConsumerWidget {
   const BackupRestoreScreen({super.key});
 
@@ -30,9 +32,10 @@ class BackupRestoreScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Backup and restore')),
+      appBar: AppBar(title: Text(l10n.backupRestore)),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
@@ -41,14 +44,14 @@ class BackupRestoreScreen extends ConsumerWidget {
             items: [
               _SettingsTile(
                 icon: Icons.backup_rounded,
-                title: 'Export backup',
-                subtitleText: 'Save all data to a file',
+                title: l10n.exportBackup,
+                subtitleText: l10n.saveAllData,
                 onTap: () async {
                   final path = await _exportData();
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('Backup saved to $path'),
+                        content: Text('${l10n.backupSaved} $path'),
                         behavior: SnackBarBehavior.floating,
                       ),
                     );
@@ -57,12 +60,12 @@ class BackupRestoreScreen extends ConsumerWidget {
               ),
               _SettingsTile(
                 icon: Icons.restore_rounded,
-                title: 'Restore from backup',
-                subtitleText: 'Load data from a backup file',
+                title: l10n.restoreFromBackup,
+                subtitleText: l10n.loadDataFromBackup,
                 onTap: () {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Restore coming soon'),
+                    SnackBar(
+                      content: Text(l10n.restoreComingSoon),
                       behavior: SnackBarBehavior.floating,
                     ),
                   );
@@ -85,14 +88,14 @@ class BackupRestoreScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Warning',
+                          l10n.warning,
                           style: textTheme.labelLarge?.copyWith(
                             color: colorScheme.onErrorContainer,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Backup includes app settings only. Database export will be available in a future update.',
+                          l10n.backupDescription,
                           style: textTheme.bodySmall?.copyWith(
                             color: colorScheme.onErrorContainer
                                 .withValues(alpha: 0.8),

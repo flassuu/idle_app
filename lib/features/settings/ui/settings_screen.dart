@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/settings/settings_providers.dart';
 import '../../../core/settings/settings_service.dart';
+import '../../../core/localization/app_localizations.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -13,51 +14,52 @@ class SettingsScreen extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final locale = ref.watch(localeProvider);
     final textTheme = Theme.of(context).textTheme;
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: Text(l10n.settings)),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
-          _sectionHeader(textTheme, colorScheme, 'NAVIGATION'),
+          _sectionHeader(textTheme, colorScheme, l10n.navigation),
           const SizedBox(height: 4),
           _SettingsCard(
             colorScheme: colorScheme,
             items: [
               _SettingsTile(
                 icon: Icons.tune_rounded,
-                title: 'General',
+                title: l10n.general,
                 onTap: () => context.push('/settings/general'),
               ),
               _SettingsTile(
                 icon: Icons.dashboard_rounded,
-                title: 'Navigation bar',
+                title: l10n.navigationBar,
                 onTap: () => context.push('/settings/navbar'),
               ),
               _SettingsTile(
                 icon: Icons.palette_rounded,
-                title: 'Appearance',
+                title: l10n.appearance,
                 onTap: () => context.push('/settings/appearance'),
               ),
             ],
           ),
           const SizedBox(height: 24),
-          _sectionHeader(textTheme, colorScheme, 'DATA'),
+          _sectionHeader(textTheme, colorScheme, l10n.data),
           const SizedBox(height: 4),
           _SettingsCard(
             colorScheme: colorScheme,
             items: [
               _SettingsTile(
                 icon: Icons.backup_rounded,
-                title: 'Backup and restore',
+                title: l10n.backupRestore,
                 onTap: () => context.push('/settings/backup'),
               ),
               _SettingsTile(
                 icon: Icons.info_outline_rounded,
-                title: 'About',
+                title: l10n.about,
                 onTap: () => showAboutDialog(
                   context: context,
-                  applicationName: 'IDLE',
+                  applicationName: l10n.appName,
                   applicationVersion: '0.4.0',
                   applicationLegalese: '© 2026 IDLE Team',
                 ),
@@ -65,15 +67,15 @@ class SettingsScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 24),
-          _sectionHeader(textTheme, colorScheme, 'PREFERENCES'),
+          _sectionHeader(textTheme, colorScheme, l10n.preferences),
           const SizedBox(height: 4),
           _SettingsCard(
             colorScheme: colorScheme,
             items: [
               _SettingsTile(
                 icon: Icons.language_rounded,
-                title: 'Language',
-                subtitleText: locale?.languageCode == 'ru' ? 'Русский' : 'English',
+                title: l10n.language,
+                subtitleText: locale?.languageCode == 'ru' ? l10n.russian : l10n.english,
                 onTap: () => _showLanguageSheet(context, ref),
               ),
             ],
@@ -101,6 +103,7 @@ class SettingsScreen extends ConsumerWidget {
   void _showLanguageSheet(BuildContext context, WidgetRef ref) {
     final colorScheme = Theme.of(context).colorScheme;
     final locale = ref.read(localeProvider);
+    final l10n = AppLocalizations.of(context);
     showModalBottomSheet(
       context: context,
       useSafeArea: true,
@@ -126,7 +129,7 @@ class SettingsScreen extends ConsumerWidget {
                 child: Row(
                   children: [
                     Text(
-                      'Language',
+                      l10n.language,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const Spacer(),
@@ -144,7 +147,7 @@ class SettingsScreen extends ConsumerWidget {
                       ? colorScheme.primary
                       : colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
                 ),
-                title: const Text('English'),
+                title: Text(l10n.english),
                 onTap: () {
                   ref.read(localeProvider.notifier).state = const Locale('en');
                   SettingsService.setLocale(const Locale('en'));
@@ -157,7 +160,7 @@ class SettingsScreen extends ConsumerWidget {
                       ? colorScheme.primary
                       : colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
                 ),
-                title: const Text('Русский'),
+                title: Text(l10n.russian),
                 onTap: () {
                   ref.read(localeProvider.notifier).state = const Locale('ru');
                   SettingsService.setLocale(const Locale('ru'));

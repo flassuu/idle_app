@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/localization/app_localizations.dart';
+import '../../../shared/widgets/smooth_appear_animation.dart';
 import '../models/task.dart';
 import '../models/category.dart';
 import '../providers/todo_providers.dart';
@@ -34,17 +35,21 @@ class _TodoListScreenState extends ConsumerState<TodoListScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: _showSearch
-            ? TextField(
-                controller: _searchController,
-                autofocus: true,
-                decoration: InputDecoration(
-                  hintText: l10n.search,
-                  border: InputBorder.none,
-                ),
-                onChanged: (v) => setState(() => _searchQuery = v),
-              )
-            : Text(l10n.tasks),
+        title: SmoothAppearAnimation(
+          delayMs: 50,
+          slideY: -8,
+          child: _showSearch
+              ? TextField(
+                  controller: _searchController,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    hintText: l10n.search,
+                    border: InputBorder.none,
+                  ),
+                  onChanged: (v) => setState(() => _searchQuery = v),
+                )
+              : Text(l10n.tasks),
+        ),
         actions: [
           IconButton(
             icon: Icon(_showSearch ? Icons.close : Icons.search),
@@ -58,16 +63,24 @@ class _TodoListScreenState extends ConsumerState<TodoListScreen> {
           ),
         ],
       ),
-      body: _TaskListContent(
-        filter: _filter,
-        searchQuery: _searchQuery,
-        onFilterChanged: (f) => setState(() => _filter = f),
+      body: SmoothAppearAnimation(
+        delayMs: 120,
+        slideY: 20,
+        child: _TaskListContent(
+          filter: _filter,
+          searchQuery: _searchQuery,
+          onFilterChanged: (f) => setState(() => _filter = f),
+        ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'add_task',
-        onPressed: () => _showCreateSheet(context),
-        icon: const Icon(Icons.add),
-        label: Text(AppLocalizations.of(context).addTask),
+      floatingActionButton: SmoothAppearAnimation(
+        delayMs: 240,
+        slideY: 24,
+        child: FloatingActionButton.extended(
+          heroTag: 'add_task',
+          onPressed: () => _showCreateSheet(context),
+          icon: const Icon(Icons.add),
+          label: Text(AppLocalizations.of(context).addTask),
+        ),
       ),
     );
   }
@@ -126,10 +139,10 @@ class _TodoListScreenState extends ConsumerState<TodoListScreen> {
                       Text(l10n.priority, style: Theme.of(context).textTheme.labelLarge),
                       const SizedBox(height: 8),
                       SegmentedButton<Priority>(
-                        segments: const [
-                          ButtonSegment(value: Priority.low, label: Text('Low'), icon: Icon(Icons.arrow_downward, size: 16)),
-                          ButtonSegment(value: Priority.medium, label: Text('Medium'), icon: Icon(Icons.remove, size: 16)),
-                          ButtonSegment(value: Priority.high, label: Text('High'), icon: Icon(Icons.arrow_upward, size: 16)),
+                        segments: [
+                          ButtonSegment(value: Priority.low, label: Text(l10n.low), icon: const Icon(Icons.arrow_downward, size: 16)),
+                          ButtonSegment(value: Priority.medium, label: Text(l10n.medium), icon: const Icon(Icons.remove, size: 16)),
+                          ButtonSegment(value: Priority.high, label: Text(l10n.high), icon: const Icon(Icons.arrow_upward, size: 16)),
                         ],
                         selected: {selectedPriority},
                         onSelectionChanged: (v) => setSheetState(() => selectedPriority = v.first),
@@ -562,7 +575,7 @@ class _TaskTile extends StatelessWidget {
                               ],
                               if (task.dueDate != null)
                                 Text(
-                                  _formatDate(task.dueDate!),
+                                  _formatDate(task.dueDate!, l10n),
                                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                         color: _isOverdue(task.dueDate!)
                                             ? colorScheme.error
@@ -600,15 +613,15 @@ class _TaskTile extends StatelessWidget {
     return dueDay.isBefore(today);
   }
 
-  String _formatDate(DateTime date) {
+  String _formatDate(DateTime date, AppLocalizations l10n) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final dueDay = DateTime(date.year, date.month, date.day);
     final diff = dueDay.difference(today).inDays;
-    if (diff == 0) return 'Today';
-    if (diff == 1) return 'Tomorrow';
+    if (diff == 0) return l10n.today;
+    if (diff == 1) return l10n.tomorrow;
     if (diff < 7 && diff > 0) return '${date.day}.${date.month}';
-    if (diff < 0 && diff > -7) return '${diff.abs()}d ago';
+    if (diff < 0 && diff > -7) return '${diff.abs()} ${l10n.daysAgo}';
     return '${date.day}.${date.month}.${date.year}';
   }
 }

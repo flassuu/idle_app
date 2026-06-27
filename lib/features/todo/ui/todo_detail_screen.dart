@@ -160,7 +160,7 @@ class _TodoDetailScreenState extends ConsumerState<TodoDetailScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Created ${_formatDate(task.createdAt)}',
+                        '${l10n.created} ${_formatDate(task.createdAt)}',
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                             ),
@@ -177,9 +177,9 @@ class _TodoDetailScreenState extends ConsumerState<TodoDetailScreen> {
               TextField(
                 controller: _descController,
                 maxLines: 3,
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  hintText: 'Add description...',
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  hintText: l10n.addDescription,
                 ),
                 onChanged: (_) => _markDirty(),
               ),
@@ -189,21 +189,21 @@ class _TodoDetailScreenState extends ConsumerState<TodoDetailScreen> {
               Text(l10n.priority, style: Theme.of(context).textTheme.labelLarge),
               const SizedBox(height: 8),
               SegmentedButton<Priority>(
-                segments: const [
+                segments: [
                   ButtonSegment(
                     value: Priority.low,
-                    label: Text('Low'),
-                    icon: Icon(Icons.arrow_downward, size: 16),
+                    label: Text(l10n.low),
+                    icon: const Icon(Icons.arrow_downward, size: 16),
                   ),
                   ButtonSegment(
                     value: Priority.medium,
-                    label: Text('Medium'),
-                    icon: Icon(Icons.remove, size: 16),
+                    label: Text(l10n.medium),
+                    icon: const Icon(Icons.remove, size: 16),
                   ),
                   ButtonSegment(
                     value: Priority.high,
-                    label: Text('High'),
-                    icon: Icon(Icons.arrow_upward, size: 16),
+                    label: Text(l10n.high),
+                    icon: const Icon(Icons.arrow_upward, size: 16),
                   ),
                 ],
                 selected: {_priority},
@@ -223,7 +223,7 @@ class _TodoDetailScreenState extends ConsumerState<TodoDetailScreen> {
                   decoration: const InputDecoration(border: OutlineInputBorder()),
                   hint: Text(l10n.selectCategory),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('None')),
+                    DropdownMenuItem(value: null, child: Text(l10n.none)),
                     ...cats.map((c) => DropdownMenuItem(
                           value: c.id,
                           child: Row(
@@ -357,8 +357,8 @@ class _SubTaskSectionState extends ConsumerState<_SubTaskSection> {
                     Expanded(
                       child: TextField(
                         controller: _controller,
-                        decoration: const InputDecoration(
-                          hintText: 'Add subtask...',
+                        decoration: InputDecoration(
+                          hintText: l10n.addSubtask,
                           isDense: true,
                           contentPadding: EdgeInsets.symmetric(
                             horizontal: 12,
@@ -372,7 +372,7 @@ class _SubTaskSectionState extends ConsumerState<_SubTaskSection> {
                     FilledButton.tonalIcon(
                       onPressed: () => _addSubTask(_controller.text),
                       icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Add'),
+                      label: Text(l10n.add),
                     ),
                   ],
                 ),

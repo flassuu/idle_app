@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/settings/app_settings.dart';
 import '../../../core/settings/settings_providers.dart';
 import '../../../core/settings/settings_service.dart';
@@ -24,9 +25,10 @@ class AppearanceScreen extends ConsumerWidget {
     final fonts = ref.watch(fontSettingsProvider);
     final seedColor = ref.watch(seedColorProvider);
     final isSeedCustom = seedColor != null;
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Appearance')),
+      appBar: AppBar(title: Text(l10n.appearance)),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         children: [
@@ -36,15 +38,15 @@ class AppearanceScreen extends ConsumerWidget {
             items: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Text('Theme', style: textTheme.bodyLarge),
+                child: Text(l10n.theme, style: textTheme.bodyLarge),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                 child: SegmentedButton<ThemeMode>(
-                  segments: const [
-                    ButtonSegment(value: ThemeMode.system, label: Text('System'), icon: Icon(Icons.brightness_auto_rounded)),
-                    ButtonSegment(value: ThemeMode.light, label: Text('Light'), icon: Icon(Icons.light_mode_rounded)),
-                    ButtonSegment(value: ThemeMode.dark, label: Text('Dark'), icon: Icon(Icons.dark_mode_rounded)),
+                  segments: [
+                    ButtonSegment(value: ThemeMode.system, label: Text(l10n.system), icon: Icon(Icons.brightness_auto_rounded)),
+                    ButtonSegment(value: ThemeMode.light, label: Text(l10n.light), icon: Icon(Icons.light_mode_rounded)),
+                    ButtonSegment(value: ThemeMode.dark, label: Text(l10n.dark), icon: Icon(Icons.dark_mode_rounded)),
                   ],
                   selected: {themeMode},
                   onSelectionChanged: (s) {
@@ -57,14 +59,14 @@ class AppearanceScreen extends ConsumerWidget {
               ),
               _SettingsTile(
                 icon: Icons.palette_rounded,
-                title: 'Colors',
+                title: l10n.colors,
                 onTap: () => _showColorsSheet(context, ref, seedColor),
-                subtitleText: isSeedCustom ? 'Custom' : 'System',
+                subtitleText: isSeedCustom ? l10n.custom : l10n.system,
               ),
               _SettingsTile.toggle(
                 icon: Icons.contrast_rounded,
-                title: 'Amoled mode',
-                subtitleText: 'Pure black in dark mode',
+                title: l10n.amoledMode,
+                subtitleText: l10n.pureBlack,
                 toggleValue: amoled,
                 onChanged: (v) {
                   ref.read(amoledModeProvider.notifier).state = v;
@@ -78,7 +80,7 @@ class AppearanceScreen extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 4),
             child: Text(
-              'FONTS',
+              l10n.fonts,
               style: textTheme.labelSmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
@@ -91,17 +93,17 @@ class AppearanceScreen extends ConsumerWidget {
             colorScheme: colorScheme,
             items: [
               _FontTile(
-                label: 'Heading 1',
+                label: l10n.heading1,
                 value: fonts.heading1,
                 onChanged: (i) => ref.read(fontSettingsProvider.notifier).setHeading1(i),
               ),
               _FontTile(
-                label: 'Heading 2',
+                label: l10n.heading2,
                 value: fonts.heading2,
                 onChanged: (i) => ref.read(fontSettingsProvider.notifier).setHeading2(i),
               ),
               _FontTile(
-                label: 'Body',
+                label: l10n.body,
                 value: fonts.body,
                 onChanged: (i) => ref.read(fontSettingsProvider.notifier).setBody(i),
               ),
@@ -115,6 +117,7 @@ class AppearanceScreen extends ConsumerWidget {
 
   void _showColorsSheet(BuildContext context, WidgetRef ref, Color? seedColor) {
     final isSeedCustom = seedColor != null;
+    final l10n = AppLocalizations.of(context);
     showModalBottomSheet(
       context: context,
       useSafeArea: true,
@@ -140,7 +143,7 @@ class AppearanceScreen extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
                 child: Row(
                   children: [
-                    Text('Colors', style: Theme.of(ctx).textTheme.titleLarge),
+                    Text(l10n.colors, style: Theme.of(ctx).textTheme.titleLarge),
                     const Spacer(),
                     IconButton(
                       icon: const Icon(Icons.close_rounded),
@@ -157,8 +160,8 @@ class AppearanceScreen extends ConsumerWidget {
                       ? Theme.of(ctx).colorScheme.primary
                       : Theme.of(ctx).colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
                 ),
-                title: const Text('System color'),
-                subtitle: const Text('Uses wallpaper-based color'),
+                title: Text(l10n.systemColor),
+                subtitle: Text(l10n.usesWallpaperColor),
                 onTap: () {
                   ref.read(seedColorProvider.notifier).state = null;
                   SettingsService.setSeedColor(null);
