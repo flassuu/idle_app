@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../back_navigation/app_back_service.dart';
+import '../localization/app_localizations.dart';
 import '../settings/app_settings.dart';
 import '../settings/settings_providers.dart';
 import '../../shared/widgets/smooth_appear_animation.dart';
@@ -51,10 +53,28 @@ GoRoute _route(String path, Widget Function(GoRouterState) builder, {List<GoRout
   );
 }
 
+final _rootNavigatorKey = GlobalKey<NavigatorState>();
+final _shellNavigatorKey = GlobalKey<NavigatorState>();
+
+class _TracingObserver extends NavigatorObserver {
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    debugPrint('===== OBSERVER: didPop route=${route.settings.name ?? route.settings.runtimeType} =====');
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    debugPrint('===== OBSERVER: didPush route=${route.settings.name ?? route.settings.runtimeType} =====');
+  }
+}
+
 final appRouterProvider = GoRouter(
+  navigatorKey: _rootNavigatorKey,
+  observers: <NavigatorObserver>[_TracingObserver()],
   initialLocation: '/home',
   routes: [
     ShellRoute(
+      navigatorKey: _shellNavigatorKey,
       builder: (_, _, child) => _MainShell(child: child),
       routes: [
         _route('/home', (_) => const HomeScreen()),
@@ -110,8 +130,8 @@ class _MainShellState extends ConsumerState<_MainShell>
   double _swipeStartX = 0;
   ui.Image? _capturedImage;
   bool _navigating = false;
-
   final _repaintKey = GlobalKey();
+  AppBackService? _backService;
 
   String _routeForItem(NavItemId item) {
     switch (item) {
@@ -143,7 +163,10 @@ class _MainShellState extends ConsumerState<_MainShell>
     if (boundary is RenderRepaintBoundary) {
       try {
         final image = await boundary.toImage(pixelRatio: 1.0);
-        if (!mounted) { _navigating = false; return; }
+        if (!mounted) {
+          _navigating = false;
+          return;
+        }
         context.go(route);
         setState(() {
           _capturedImage?.dispose();
@@ -151,7 +174,9 @@ class _MainShellState extends ConsumerState<_MainShell>
         });
         _transitionCtrl.forward(from: 0);
       } catch (_) {
-        if (mounted) context.go(route);
+        if (mounted) {
+          context.go(route);
+        }
       }
     } else {
       context.go(route);
@@ -219,6 +244,15 @@ class _MainShellState extends ConsumerState<_MainShell>
         ),
       );
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _backService ??= AppBackService(
+      router: GoRouter.of(context),
+      shellNavigatorKey: _shellNavigatorKey,
+    );
   }
 
   @override
@@ -379,7 +413,15 @@ class _MainShellState extends ConsumerState<_MainShell>
       );
     }
 
-    return Scaffold(
+    debugPrint('══════ _MainShell.build: PopScope rendered ══════');
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        debugPrint('══════ POP SCOPE CALLED didPop=$didPop ══════');
+        if (didPop) return;
+        _backService?.handleBack(context, AppLocalizations.of(context).swipeAgainToExit);
+      },
+      child: Scaffold(
       body: Stack(
         children: [
           body,
@@ -422,6 +464,7 @@ class _MainShellState extends ConsumerState<_MainShell>
             ),
           ],
         ),
+      ),
       ),
     );
   }

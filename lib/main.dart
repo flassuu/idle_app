@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 
@@ -27,26 +28,37 @@ class IDLEApp extends ConsumerWidget {
 
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
-        return MaterialApp.router(
-          title: 'IDLE',
-          locale: locale,
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(
-            fonts: fonts,
-            amoled: amoled,
-            seedColor: seedColor,
-            dynamicScheme: seedColor == null ? lightDynamic : null,
+        return NotificationListener<NavigationNotification>(
+          onNotification: (notification) {
+            debugPrint('══ NavigationNotification: canHandlePop=${notification.canHandlePop} ══');
+            return false;
+          },
+          child: MaterialApp.router(
+            title: 'IDLE',
+            locale: locale,
+            debugShowCheckedModeBanner: false,
+            onNavigationNotification: (notification) {
+              debugPrint('══ NavigationNotification: canHandlePop=${notification.canHandlePop} (FORCING true) ══');
+              SystemNavigator.setFrameworkHandlesBack(true);
+              return true;
+            },
+            theme: AppTheme.light(
+              fonts: fonts,
+              amoled: amoled,
+              seedColor: seedColor,
+              dynamicScheme: seedColor == null ? lightDynamic : null,
+            ),
+            darkTheme: AppTheme.dark(
+              fonts: fonts,
+              amoled: amoled,
+              seedColor: seedColor,
+              dynamicScheme: seedColor == null ? darkDynamic : null,
+            ),
+            themeMode: themeMode,
+            routerConfig: appRouterProvider,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
           ),
-          darkTheme: AppTheme.dark(
-            fonts: fonts,
-            amoled: amoled,
-            seedColor: seedColor,
-            dynamicScheme: seedColor == null ? darkDynamic : null,
-          ),
-          themeMode: themeMode,
-          routerConfig: appRouterProvider,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
         );
       },
     );
