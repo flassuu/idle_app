@@ -14,6 +14,7 @@ import '../../habits/providers/habit_providers.dart';
 import '../../habits/repository/habit_repository.dart';
 import '../../todo/models/task.dart';
 import '../../../core/router/app_router.dart';
+import '../../../shared/widgets/app_snackbar.dart';
 import '../../../shared/widgets/smooth_appear_animation.dart';
 import '../../todo/providers/todo_providers.dart';
 
@@ -61,29 +62,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final sections = ref.read(dashboardSectionsProvider);
     final index = sections.indexOf(section);
     final title = _tileTitle(section);
-    final colorScheme = Theme.of(context).colorScheme;
     ref.read(dashboardSectionsProvider.notifier).remove(section);
     HapticFeedback.mediumImpact();
     if (!mounted) return;
-
-    OverlayEntry? entry;
-    entry = OverlayEntry(
-      builder: (_) => _AutoDismissSnackbar(
-        duration: const Duration(seconds: 3),
-        backgroundColor: colorScheme.surfaceContainerHigh,
-        foregroundColor: colorScheme.onSurface,
-        accentColor: colorScheme.primary,
-        content: Text('$title ${l10n.tileRemoved}'),
-        onUndo: () {
-          ref.read(dashboardSectionsProvider.notifier)
-              .insertAt(section, index);
-        },
-        onDismissed: () {
-          entry?.remove();
-        },
-      ),
+    showAppSnackbar(
+      context,
+      content: Text('$title ${l10n.tileRemoved}'),
+      onUndo: () {
+        ref.read(dashboardSectionsProvider.notifier)
+            .insertAt(section, index);
+      },
     );
-    Overlay.of(context, rootOverlay: false).insert(entry);
   }
 
   @override
@@ -425,9 +414,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final available =
         ref.read(dashboardSectionsProvider.notifier).available;
     if (available.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.allTilesAdded)),
-      );
+      showAppSnackbar(context, content: Text(l10n.allTilesAdded));
       return;
     }
     showModalBottomSheet(
@@ -1173,141 +1160,4 @@ IconData _habitIcon(String name) {
     'health_and_safety' => Icons.health_and_safety,
     _ => Icons.favorite,
   };
-}
-
-class _AutoDismissSnackbar extends StatefulWidget {
-  final Duration duration;
-  final Color backgroundColor;
-  final Color foregroundColor;
-  final Color accentColor;
-  final Widget content;
-  final VoidCallback onUndo;
-  final VoidCallback onDismissed;
-
-  const _AutoDismissSnackbar({
-    required this.duration,
-    required this.backgroundColor,
-    required this.foregroundColor,
-    required this.accentColor,
-    required this.content,
-    required this.onUndo,
-    required this.onDismissed,
-  });
-
-  @override
-  State<_AutoDismissSnackbar> createState() => _AutoDismissSnackbarState();
-}
-
-class _AutoDismissSnackbarState extends State<_AutoDismissSnackbar>
-    with SingleTickerProviderStateMixin {
-  static const _exitOffset = 300.0;
-  static const _threshold = 80.0;
-  static const _entranceY = 80.0;
-
-  late final AnimationController _controller;
-  bool _dismissed = false;
-  double _dragOffset = 0;
-  int _exitSign = -1;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 250),
-    );
-    _controller.addStatusListener((status) {
-      if (status == AnimationStatus.dismissed) widget.onDismissed();
-    });
-    _controller.forward();
-
-    Future.delayed(widget.duration, () {
-      if (mounted) _dismiss(-1);
-    });
-  }
-
-  void _dismiss(int directionSign) {
-    if (_dismissed) return;
-    _dismissed = true;
-    _exitSign = directionSign;
-    setState(() {});
-    _controller.reverse();
-  }
-
-  void _onDragUpdate(DragUpdateDetails details) {
-    if (_dismissed) return;
-    setState(() {
-      _dragOffset =
-          (_dragOffset + details.delta.dx).clamp(-_exitOffset, _exitOffset);
-    });
-  }
-
-  void _onDragEnd(DragEndDetails details) {
-    if (_dragOffset.abs() > _threshold) {
-      _dismiss(_dragOffset.isNegative ? -1 : 1);
-    } else {
-      setState(() => _dragOffset = 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final bottomInset = MediaQuery.of(context).padding.bottom + 80;
-    return Positioned(
-      bottom: 8 + bottomInset,
-      left: 8,
-      right: 8,
-      child: GestureDetector(
-        onHorizontalDragUpdate: _onDragUpdate,
-        onHorizontalDragEnd: _onDragEnd,
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, child) {
-            final t = _controller.value;
-            final x = _dismissed
-                ? _dragOffset + _exitOffset * _exitSign * (1 - t)
-                : _dragOffset;
-            return Transform.translate(
-              offset: Offset(x, _dismissed ? 0 : _entranceY * (1 - t)),
-              child: Opacity(opacity: t, child: child),
-            );
-          },
-          child: Material(
-            elevation: 6,
-            borderRadius: BorderRadius.circular(12),
-            color: widget.backgroundColor,
-            child: Padding(
-              padding: const EdgeInsets.only(
-                  left: 16, right: 4, top: 4, bottom: 4),
-              child: DefaultTextStyle(
-                style: TextStyle(color: widget.foregroundColor),
-                child: Row(
-                  children: [
-                    Expanded(child: widget.content),
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        foregroundColor: widget.accentColor,
-                      ),
-                      onPressed: () {
-                        widget.onUndo();
-                        _dismiss(-1);
-                      },
-                      child: Text(l10n.undo),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

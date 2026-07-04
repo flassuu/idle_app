@@ -32,4 +32,22 @@ class SubTask {
       createdAt: createdAt ?? this.createdAt,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'taskId': taskId,
+        'title': title,
+        'isCompleted': isCompleted,
+        'sortOrder': sortOrder,
+        'createdAt': createdAt.toIso8601String(),
+      };
+
+  factory SubTask.fromJson(Map<String, dynamic> json) => SubTask(
+        id: json['id'] as String,
+        taskId: json['taskId'] as String,
+        title: json['title'] as String,
+        isCompleted: json['isCompleted'] as bool? ?? false,
+        sortOrder: json['sortOrder'] as int? ?? 0,
+        createdAt: DateTime.parse(json['createdAt'] as String),
+      );
 }

@@ -44,6 +44,28 @@ class BadHabit {
       createdAt: createdAt ?? this.createdAt,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'description': description,
+        'color': color,
+        'icon': icon,
+        'isActive': isActive,
+        'sortOrder': sortOrder,
+        'createdAt': createdAt.toIso8601String(),
+      };
+
+  factory BadHabit.fromJson(Map<String, dynamic> json) => BadHabit(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        description: json['description'] as String?,
+        color: json['color'] as int? ?? 0xFFEF5350,
+        icon: json['icon'] as String?,
+        isActive: json['isActive'] as bool? ?? true,
+        sortOrder: json['sortOrder'] as int? ?? 0,
+        createdAt: DateTime.parse(json['createdAt'] as String),
+      );
 }
 
 class BadHabitLog {
@@ -58,4 +80,18 @@ class BadHabitLog {
     required this.occurredAt,
     this.notes,
   });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'badHabitId': badHabitId,
+        'occurredAt': occurredAt.toIso8601String(),
+        'notes': notes,
+      };
+
+  factory BadHabitLog.fromJson(Map<String, dynamic> json) => BadHabitLog(
+        id: json['id'] as String,
+        badHabitId: json['badHabitId'] as String,
+        occurredAt: DateTime.parse(json['occurredAt'] as String),
+        notes: json['notes'] as String?,
+      );
 }

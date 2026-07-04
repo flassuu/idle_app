@@ -52,6 +52,32 @@ class Project {
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'description': description,
+        'color': color,
+        'icon': icon,
+        'totalPomodoroMinutes': totalPomodoroMinutes,
+        'isActive': isActive,
+        'sortOrder': sortOrder,
+        'createdAt': createdAt.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+      };
+
+  factory Project.fromJson(Map<String, dynamic> json) => Project(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        description: json['description'] as String?,
+        color: json['color'] as int? ?? 0xFF7C4DFF,
+        icon: json['icon'] as String?,
+        totalPomodoroMinutes: json['totalPomodoroMinutes'] as int? ?? 0,
+        isActive: json['isActive'] as bool? ?? true,
+        sortOrder: json['sortOrder'] as int? ?? 0,
+        createdAt: DateTime.parse(json['createdAt'] as String),
+        updatedAt: DateTime.parse(json['updatedAt'] as String),
+      );
 }
 
 enum SubTaskStatus { backlog, inProgress, done }

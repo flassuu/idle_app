@@ -45,4 +45,31 @@ class PomodoroSession {
       notes: notes ?? this.notes,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'projectId': projectId,
+        'projectSubTaskId': projectSubTaskId,
+        'startTime': startTime.toIso8601String(),
+        'endTime': endTime?.toIso8601String(),
+        'plannedDurationMinutes': plannedDurationMinutes,
+        'actualDurationMinutes': actualDurationMinutes,
+        'completed': completed,
+        'notes': notes,
+      };
+
+  factory PomodoroSession.fromJson(Map<String, dynamic> json) =>
+      PomodoroSession(
+        id: json['id'] as String,
+        projectId: json['projectId'] as String,
+        projectSubTaskId: json['projectSubTaskId'] as String?,
+        startTime: DateTime.parse(json['startTime'] as String),
+        endTime: json['endTime'] != null
+            ? DateTime.parse(json['endTime'] as String)
+            : null,
+        plannedDurationMinutes: json['plannedDurationMinutes'] as int,
+        actualDurationMinutes: json['actualDurationMinutes'] as int?,
+        completed: json['completed'] as bool? ?? false,
+        notes: json['notes'] as String?,
+      );
 }

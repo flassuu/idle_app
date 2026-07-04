@@ -70,6 +70,40 @@ class Habit {
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'description': description,
+        'frequencyType': frequencyType.index,
+        'frequencyDays': frequencyDays,
+        'weeklyFrequency': weeklyFrequency,
+        'color': color,
+        'icon': icon,
+        'isActive': isActive,
+        'showOnDashboard': showOnDashboard,
+        'sortOrder': sortOrder,
+        'trackStreak': trackStreak,
+        'createdAt': createdAt.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+      };
+
+  factory Habit.fromJson(Map<String, dynamic> json) => Habit(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        description: json['description'] as String?,
+        frequencyType: FrequencyType.values[json['frequencyType'] as int? ?? 0],
+        frequencyDays: json['frequencyDays'] as String?,
+        weeklyFrequency: json['weeklyFrequency'] as int?,
+        color: json['color'] as int? ?? 0xFF7C4DFF,
+        icon: json['icon'] as String?,
+        isActive: json['isActive'] as bool? ?? true,
+        showOnDashboard: json['showOnDashboard'] as bool? ?? true,
+        sortOrder: json['sortOrder'] as int? ?? 0,
+        trackStreak: json['trackStreak'] as bool? ?? true,
+        createdAt: DateTime.parse(json['createdAt'] as String),
+        updatedAt: DateTime.parse(json['updatedAt'] as String),
+      );
 }
 
 class HabitLog {
@@ -84,4 +118,18 @@ class HabitLog {
     required this.date,
     required this.completedAt,
   });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'habitId': habitId,
+        'date': date.toIso8601String(),
+        'completedAt': completedAt.toIso8601String(),
+      };
+
+  factory HabitLog.fromJson(Map<String, dynamic> json) => HabitLog(
+        id: json['id'] as String,
+        habitId: json['habitId'] as String,
+        date: DateTime.parse(json['date'] as String),
+        completedAt: DateTime.parse(json['completedAt'] as String),
+      );
 }

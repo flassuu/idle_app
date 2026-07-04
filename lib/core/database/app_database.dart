@@ -9,6 +9,8 @@ import '../../features/todo/models/subtask.dart';
 import '../../features/todo/models/category.dart';
 import '../../features/habits/models/habit.dart';
 import '../../features/pomodoro/models/project.dart';
+import '../../features/pomodoro/models/project_subtask.dart';
+import '../../features/pomodoro/models/pomodoro_session.dart';
 import '../../features/bad_habits/models/bad_habit.dart';
 
 part 'app_database.g.dart';
@@ -593,6 +595,102 @@ class AppDatabase extends _$AppDatabase {
       completedAt: row.completedAt.toLocal(),
     );
   }
+
+  // ═════════════════════════════════════════════════════════════════════════
+  //  BULK READ — for backup export
+  // ═════════════════════════════════════════════════════════════════════════
+
+  Future<List<Task>> getAllTasks() =>
+      select(tasks).get().then((rows) => rows.map(_mapTask).toList());
+
+  Future<List<SubTask>> getAllSubTasks() =>
+      select(subTasks).get().then((rows) => rows.map(_mapSubTask).toList());
+
+  Future<List<TaskCategory>> getAllCategories() =>
+      select(categories).get().then((rows) => rows.map(_mapCategory).toList());
+
+  Future<List<Habit>> getAllHabits() =>
+      select(habits).get().then((rows) => rows.map(_mapHabit).toList());
+
+  Future<List<HabitLog>> getAllHabitLogs() =>
+      select(habitLogs).get().then((rows) => rows.map(_mapHabitLog).toList());
+
+  Future<List<BadHabit>> getAllBadHabits() => select(badHabits)
+      .get()
+      .then((rows) => rows.map((r) => BadHabit(
+            id: r.id,
+            name: r.name,
+            description: r.description,
+            color: r.color,
+            icon: r.icon,
+            isActive: r.isActive == 1,
+            sortOrder: r.sortOrder,
+            createdAt: r.createdAt,
+          )).toList());
+
+  Future<List<BadHabitLog>> getAllBadHabitLogs() => select(badHabitLogs)
+      .get()
+      .then((rows) => rows.map((r) => BadHabitLog(
+            id: r.id,
+            badHabitId: r.badHabitId,
+            occurredAt: r.occurredAt,
+            notes: r.notes,
+          )).toList());
+
+  Future<List<Project>> getAllProjects() =>
+      select(projects).get().then((rows) => rows.map((r) => Project(
+            id: r.id,
+            name: r.name,
+            description: r.description,
+            color: r.color,
+            icon: r.icon,
+            totalPomodoroMinutes: r.totalPomodoroMinutes,
+            isActive: r.isActive == 1,
+            sortOrder: r.sortOrder,
+            createdAt: r.createdAt,
+            updatedAt: r.updatedAt,
+          )).toList());
+
+  Future<List<ProjectSubTask>> getAllProjectSubTasks() =>
+      select(projectSubTasks).get().then((rows) => rows.map((r) => ProjectSubTask(
+            id: r.id,
+            projectId: r.projectId,
+            title: r.title,
+            status: Converters.intToSubTaskStatus(r.status),
+            sortOrder: r.sortOrder,
+            createdAt: r.createdAt,
+            updatedAt: r.updatedAt,
+          )).toList());
+
+  Future<List<PomodoroSession>> getAllPomodoroSessions() =>
+      select(pomodoroSessions).get().then((rows) => rows.map((r) => PomodoroSession(
+            id: r.id,
+            projectId: r.projectId,
+            projectSubTaskId: r.projectSubTaskId,
+            startTime: r.startTime,
+            endTime: r.endTime,
+            plannedDurationMinutes: r.plannedDurationMinutes,
+            actualDurationMinutes: r.actualDurationMinutes,
+            completed: r.completed == 1,
+            notes: r.notes,
+          )).toList());
+
+  // ═════════════════════════════════════════════════════════════════════════
+  //  BULK DELETE — for backup restore
+  // ═════════════════════════════════════════════════════════════════════════
+
+  Future<void> deleteAllPomodoroSessions() =>
+      delete(pomodoroSessions).go();
+  Future<void> deleteAllHabitLogs() => delete(habitLogs).go();
+  Future<void> deleteAllBadHabitLogs() => delete(badHabitLogs).go();
+  Future<void> deleteAllSubTasks() => delete(subTasks).go();
+  Future<void> deleteAllTasks() => delete(tasks).go();
+  Future<void> deleteAllProjectSubTasks() =>
+      delete(projectSubTasks).go();
+  Future<void> deleteAllProjects() => delete(projects).go();
+  Future<void> deleteAllCategories() => delete(categories).go();
+  Future<void> deleteAllHabits() => delete(habits).go();
+  Future<void> deleteAllBadHabits() => delete(badHabits).go();
 }
 
 LazyDatabase _openConnection() {

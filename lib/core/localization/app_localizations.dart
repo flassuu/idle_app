@@ -208,8 +208,26 @@ class AppLocalizations {
   String get backupSaved => _isRu ? 'Резервная копия сохранена' : 'Backup saved';
   String get restoreFromBackup => _isRu ? 'Восстановить из копии' : 'Restore from backup';
   String get loadDataFromBackup => _isRu ? 'Загрузить данные из файла' : 'Load data from a backup file';
-  String get restoreComingSoon => _isRu ? 'Восстановление скоро будет доступно' : 'Restore coming soon';
-  String get backupDescription => _isRu ? 'Резервная копия включает только настройки приложения. Экспорт базы данных будет доступен в будущем обновлении.' : 'Backup includes app settings only. Database export will be available in a future update.';
+  String get restore => _isRu ? 'Восстановить' : 'Restore';
+  String get selectBackupFile => _isRu ? 'Выберите файл резервной копии' : 'Select backup file';
+  String get backupInfo => _isRu ? 'Информация о копии' : 'Backup info';
+  String get appVersionLabel => _isRu ? 'Версия приложения' : 'App version';
+  String get exportedAtLabel => _isRu ? 'Дата экспорта' : 'Exported at';
+  String get selectSections => _isRu ? 'Выберите данные для восстановления' : 'Select data to restore';
+  String get restoreWarning => _isRu ? 'Все выбранные данные будут заменены' : 'All selected data will be replaced';
+  String get restoring => _isRu ? 'Восстановление…' : 'Restoring…';
+  String get restoreSuccess => _isRu ? 'Данные восстановлены' : 'Data restored successfully';
+  String get restoreError => _isRu ? 'Ошибка восстановления' : 'Restore error';
+  String get backupTooNew => _isRu ? 'Бэкап от более новой версии приложения. Обновите приложение.' : 'Backup is from a newer version. Please update the app.';
+  String get backupCorrupted => _isRu ? 'Файл повреждён или не является резервной копией' : 'File is corrupted or not a valid backup';
+  String get invalidFile => _isRu ? 'Неверный файл' : 'Invalid file';
+  String get backupDescription => _isRu ? 'Полное резервное копирование: задачи, привычки, проекты, аддикшены. Настройки приложения не сохраняются.' : 'Full backup: tasks, habits, projects, addictions. App settings are not included.';
+  String get deleteAllData => _isRu ? 'Удалить все данные' : 'Delete all data';
+  String get deleteAllDataHint => _isRu ? 'Очистить все задачи, привычки, проекты' : 'Clear all tasks, habits, projects';
+  String get deleteAllDataTitle => _isRu ? 'Удалить все данные?' : 'Delete all data?';
+  String get deleteAllDataWarning => _isRu ? 'Это действие необратимо. Все ваши данные будут удалены.' : 'This action is irreversible. All data will be lost.';
+  String get deleteAllDataSuccess => _isRu ? 'Все данные удалены' : 'All data deleted';
+  String get deleteButton => _isRu ? 'УДАЛИТЬ' : 'DELETE';
 
   // ── Nav bar settings ──
   String get toolbar => _isRu ? 'Панель' : 'Toolbar';
@@ -220,6 +238,7 @@ class AppLocalizations {
   // ── Placeholder / In development ──
   String get statsComingSoon => _isRu ? 'Статистика — скоро' : 'Stats — coming soon';
   String get featureInDevelopment => _isRu ? 'Функция в разработке' : 'Feature in development';
+  String get swipeAgainToExit => _isRu ? 'Свайпните ещё раз, чтобы выйти' : 'Swipe again to exit';
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

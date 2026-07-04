@@ -32,4 +32,20 @@ class TaskCategory {
       sortOrder: sortOrder ?? this.sortOrder,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'color': color,
+        'icon': icon,
+        'sortOrder': sortOrder,
+      };
+
+  factory TaskCategory.fromJson(Map<String, dynamic> json) => TaskCategory(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        color: json['color'] as int? ?? 0xFF7C4DFF,
+        icon: json['icon'] as String?,
+        sortOrder: json['sortOrder'] as int? ?? 0,
+      );
 }

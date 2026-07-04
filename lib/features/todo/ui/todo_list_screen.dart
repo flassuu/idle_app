@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/localization/app_localizations.dart';
+import '../../../shared/widgets/app_snackbar.dart';
 import '../../../shared/widgets/smooth_appear_animation.dart';
 import '../models/task.dart';
 import '../models/category.dart';
@@ -520,16 +521,10 @@ class _TaskTile extends StatelessWidget {
       onDismissed: (_) async {
         await ref.read(taskActionsProvider).delete(task.id);
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(l10n.taskDeleted),
-              action: SnackBarAction(
-                label: l10n.undo,
-                onPressed: () {
-                  ref.read(taskActionsProvider).create(task);
-                },
-              ),
-            ),
+          showAppSnackbar(
+            context,
+            content: Text(l10n.taskDeleted),
+            onUndo: () => ref.read(taskActionsProvider).create(task),
           );
         }
       },
