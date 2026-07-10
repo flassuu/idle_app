@@ -126,11 +126,11 @@ class _MainShellState extends ConsumerState<_MainShell>
 
   bool _isFabMenuOpen = false;
   bool _isInNavMode = false;
-  bool _initialized = false;
   int _toolbarHighlightIndex = 0;
   int? _gesturePointer;
   double _gestureStartX = 0;
   bool _subRoute = false;
+  final List<_VelSample> _vel = [];
 
   String _routeForItem(NavItemId item) {
     switch (item) {
@@ -213,25 +213,34 @@ class _MainShellState extends ConsumerState<_MainShell>
     if (_isFabMenuOpen || _isInNavMode) return;
     _gesturePointer = e.pointer;
     _gestureStartX = e.position.dx;
+    _vel.clear();
   }
 
   void _onPointerMove(PointerMoveEvent e) {
     if (e.pointer != _gesturePointer) return;
     final dx = e.position.dx - _gestureStartX;
-    if (!_navCtrl.isDragging && dx.abs() > 5) {
+    _vel.add(_VelSample(e.position.dx, DateTime.now().millisecondsSinceEpoch));
+    if (_vel.length > 5) _vel.removeAt(0);
+    if (!_navCtrl.isDragging) {
       _navCtrl.startDrag();
     }
-    if (_navCtrl.isDragging) {
-      _navCtrl.updateDrag(dx);
-    }
+    _navCtrl.updateDrag(dx);
   }
 
   void _onPointerUp(PointerUpEvent e) {
     if (e.pointer != _gesturePointer) return;
     _gesturePointer = null;
     if (_navCtrl.isDragging) {
-      _navCtrl.endDrag(0);
+      double vx = 0;
+      if (_vel.length >= 2) {
+        final first = _vel.first;
+        final last = _vel.last;
+        final dt = last.time - first.time;
+        if (dt > 0) vx = (last.x - first.x) / dt * 1000;
+      }
+      _navCtrl.endDrag(vx);
     }
+    _vel.clear();
   }
 
   void _onPointerCancel(PointerCancelEvent e) {
@@ -240,6 +249,7 @@ class _MainShellState extends ConsumerState<_MainShell>
     if (_navCtrl.isDragging) {
       _navCtrl.endDrag(0);
     }
+    _vel.clear();
   }
 
   @override
@@ -258,6 +268,17 @@ class _MainShellState extends ConsumerState<_MainShell>
     );
     _fabItemAnimations = [];
 
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final order = [...ref.read(navToolbarProvider), ...ref.read(navFabProvider)];
+      final currentPath = GoRouterState.of(context).uri.toString();
+      final idx = navIndexForRoute(order, currentPath);
+      _navCtrl.updateOrder(order.length);
+      _navCtrl.jumpToPage(idx);
+      _subRoute = currentPath.split('/').length > 2;
+      setState(() {});
+    });
+
     ShellController._goToTab = (int index) {
       const items = [NavItemId.tasks, NavItemId.habits, NavItemId.home];
       if (index >= 0 && index < items.length) {
@@ -271,24 +292,26 @@ class _MainShellState extends ConsumerState<_MainShell>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final currentPath = GoRouterState.of(context).uri.toString();
-    final order = [...ref.read(navToolbarProvider), ...ref.read(navFabProvider)];
-    final currentIdx = navIndexForRoute(order, currentPath);
-    final isSub = currentPath.split('/').length > 2;
-
-    _navCtrl.updateOrder(order.length);
-    if (!_initialized) {
-      _navCtrl.jumpToPage(currentIdx);
-      _initialized = true;
-    } else if (currentIdx != _navCtrl.currentIndex && !_navCtrl.isAnimating && !isSub) {
-      _navCtrl.goToPage(currentIdx);
-    }
-    _subRoute = isSub;
-
     _backService ??= AppBackService(
       router: GoRouter.of(context),
       shellNavigatorKey: _shellNavigatorKey,
     );
+    final currentPath = GoRouterState.of(context).uri.toString();
+    final isSub = currentPath.split('/').length > 2;
+    if (isSub != _subRoute) {
+      _subRoute = isSub;
+      if (!isSub) {
+        final order = [...ref.read(navToolbarProvider), ...ref.read(navFabProvider)];
+        final idx = navIndexForRoute(order, currentPath);
+        _navCtrl.jumpToPage(idx);
+      }
+    } else if (!isSub) {
+      final order = [...ref.read(navToolbarProvider), ...ref.read(navFabProvider)];
+      final idx = navIndexForRoute(order, currentPath);
+      if (idx != _navCtrl.currentIndex) {
+        _navCtrl.jumpToPage(idx);
+      }
+    }
   }
 
   void _initFabAnim(int count) {
@@ -356,6 +379,7 @@ class _MainShellState extends ConsumerState<_MainShell>
     final fabItems = ref.watch(navFabProvider);
     final order = [...toolbarItems, ...fabItems];
     _navCtrl.updateOrder(order.length);
+    _navCtrl.setPageWidth(context.size?.width ?? 400);
 
     _syncFabAnimations(fabItems.length);
     final showFabMenu = _fabAnimController.value > 0 || _isFabMenuOpen;
@@ -365,26 +389,19 @@ class _MainShellState extends ConsumerState<_MainShell>
     if (_subRoute) {
       pageBody = widget.child;
     } else {
-      pageBody = Stack(
-        children: [
-          for (int i = 0; i < order.length; i++)
-            Positioned.fill(
-              key: ValueKey('page_$i'),
-              child: IgnorePointer(
-                ignoring: isTransitioning || _navCtrl.isDragging || i != _navCtrl.currentIndex,
-                child: RepaintBoundary(
-                  child: AnimatedBuilder(
-                    animation: _navCtrl,
-                    builder: (ctx, _) {
-                      double translateX;
-                      final offset = _navCtrl.offsetForPage(i);
-                      if (_navCtrl.isDragging || _navCtrl.isAnimating) {
-                        translateX = offset;
-                      } else {
-                        translateX = i == _navCtrl.currentIndex ? 0.0 : offset;
-                      }
-                      return Transform.translate(
-                        offset: Offset(translateX, 0),
+      pageBody = AnimatedBuilder(
+        animation: _navCtrl,
+        builder: (ctx, _) {
+          return Stack(
+            children: [
+              for (int i = 0; i < order.length; i++)
+                Positioned.fill(
+                  key: ValueKey('p$i'),
+                  child: IgnorePointer(
+                    ignoring: isTransitioning || i != _navCtrl.currentIndex,
+                    child: RepaintBoundary(
+                      child: Transform.translate(
+                        offset: Offset(_navCtrl.offsetForPage(i), 0),
                         child: Transform.scale(
                           scale: _navCtrl.scaleForPage(i),
                           child: Opacity(
@@ -392,12 +409,17 @@ class _MainShellState extends ConsumerState<_MainShell>
                             child: _buildPage(order[i]),
                           ),
                         ),
-                      );
-                    },
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
+            ],
+          );
+        },
+      );
+      pageBody = Stack(
+        children: [
+          pageBody,
           Positioned.fill(
             child: Listener(
               behavior: HitTestBehavior.translucent,
@@ -505,6 +527,12 @@ class _MainShellState extends ConsumerState<_MainShell>
       ),
     );
   }
+}
+
+class _VelSample {
+  final double x;
+  final int time;
+  _VelSample(this.x, this.time);
 }
 
 // ── Animated FAB ──

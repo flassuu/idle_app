@@ -3,8 +3,6 @@ import 'package:flutter/physics.dart';
 
 import 'navigation_physics.dart';
 
-enum NavigationDirection { left, right, none }
-
 class NavigationController extends ChangeNotifier {
   NavigationController({
     required TickerProvider vsync,
@@ -14,7 +12,7 @@ class NavigationController extends ChangeNotifier {
   })  : _orderLength = orderLength,
         _onTransitionCompleted = onTransitionCompleted,
         _currentIndex = initialIndex.clamp(0, orderLength - 1),
-        _animCtrl = AnimationController(vsync: vsync, value: 0.0) {
+        _animCtrl = AnimationController(vsync: vsync) {
     _animCtrl.addListener(_onAnimTick);
     _animCtrl.addStatusListener(_onAnimStatus);
   }
@@ -28,16 +26,19 @@ class NavigationController extends ChangeNotifier {
   double _dragOffset = 0;
   bool _isDragging = false;
 
+  static double _lastPageWidth = 400;
+
   int get currentIndex => _currentIndex;
   int get targetIndex => _targetIndex;
   double get dragOffset => _dragOffset;
   bool get isAnimating => _animCtrl.isAnimating;
   bool get isDragging => _isDragging;
 
-  double get _pageWidth =>
-      WidgetsBinding.instance.platformDispatcher.views.first.physicalSize
-              .shortestSide /
-      WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
+  double get _pageWidth => _lastPageWidth;
+
+  void setPageWidth(double w) {
+    if (w > 0) _lastPageWidth = w;
+  }
 
   void updateOrder(int length) {
     if (length == _orderLength) return;
@@ -49,28 +50,38 @@ class NavigationController extends ChangeNotifier {
     notifyListeners();
   }
 
-  NavigationDirection directionTo(int index) {
-    if (index == _currentIndex) return NavigationDirection.none;
-    return index > _currentIndex
-        ? NavigationDirection.right
-        : NavigationDirection.left;
+  int get _navDir {
+    final d = _targetIndex - _currentIndex;
+    if (d > 0) return 1;
+    if (d < 0) return -1;
+    return 1;
   }
 
-  int distanceTo(int index) {
-    return (index - _currentIndex).abs();
+  double _scroll() {
+    if (_isDragging) return _dragOffset;
+    if (_animCtrl.isAnimating || _animCtrl.value > 0) {
+      return -_navDir * _animCtrl.value * _pageWidth;
+    }
+    return 0;
   }
 
-  void goToPage(int index) {
-    if (index == _currentIndex || index < 0 || index >= _orderLength) return;
-    _targetIndex = index;
-    _isDragging = false;
-    _dragOffset = 0;
-    final dist = distanceTo(index);
-    final spring = NavigationSpring.forDistance(dist);
-    final velocity = _animCtrl.isAnimating ? _animCtrl.velocity : 0.0;
-    _simulation = SpringSimulation(spring, 0.0, 1.0, velocity.abs());
-    _animCtrl.animateWith(_simulation!);
-    notifyListeners();
+  double offsetForPage(int index) {
+    return _scroll() + _pageWidth * (index - _currentIndex);
+  }
+
+  double scaleForPage(int index) {
+    final progress = (_scroll() / _pageWidth).abs().clamp(0.0, 1.0);
+    if (index == _currentIndex) return 1.0 - 0.01 * progress;
+    if (index == _targetIndex) return 1.0 + 0.01 * (1 - progress);
+    return 1.0;
+  }
+
+  double opacityForPage(int index) {
+    final progress = (_scroll() / _pageWidth).abs().clamp(0.0, 1.0);
+    if (index == _currentIndex) return 1.0 - 0.1 * progress;
+    if (index == _targetIndex) return 0.9 + 0.1 * (1 - progress);
+    if (_isDragging || isAnimating) return 0.0;
+    return index == _currentIndex ? 1.0 : 0.0;
   }
 
   void jumpToPage(int index) {
@@ -80,6 +91,18 @@ class NavigationController extends ChangeNotifier {
     _targetIndex = index;
     _dragOffset = 0;
     _isDragging = false;
+    notifyListeners();
+  }
+
+  void goToPage(int index) {
+    if (index == _currentIndex || index < 0 || index >= _orderLength) return;
+    _targetIndex = index;
+    _isDragging = false;
+    _dragOffset = 0;
+    final dist = (_targetIndex - _currentIndex).abs();
+    final spring = NavigationSpring.forDistance(dist);
+    _simulation = SpringSimulation(spring, 0.0, 1.0, 0);
+    _animCtrl.animateWith(_simulation!);
     notifyListeners();
   }
 
@@ -94,22 +117,16 @@ class NavigationController extends ChangeNotifier {
   void updateDrag(double cumulativeDx) {
     if (!_isDragging) return;
     final pageW = _pageWidth;
-    final maxOffset = (_orderLength - 1 - _currentIndex) * pageW;
-    final minOffset = -_currentIndex * pageW;
+    final maxEdge = (_orderLength - 1 - _currentIndex) * pageW;
+    final minEdge = -_currentIndex * pageW;
 
-    if (cumulativeDx > maxOffset) {
-      _dragOffset =
-          NavigationSpring.rubberBand(cumulativeDx, maxOffset, pageW);
-    } else if (cumulativeDx < minOffset) {
-      _dragOffset =
-          NavigationSpring.rubberBand(cumulativeDx, minOffset, pageW);
+    if (cumulativeDx > maxEdge) {
+      _dragOffset = NavigationSpring.rubberBand(cumulativeDx, maxEdge, pageW);
+    } else if (cumulativeDx < minEdge) {
+      _dragOffset = NavigationSpring.rubberBand(cumulativeDx, minEdge, pageW);
     } else {
       _dragOffset = cumulativeDx;
     }
-
-    final delta = -_dragOffset / pageW;
-    final newTarget = (_currentIndex + delta.round()).clamp(0, _orderLength - 1);
-    _targetIndex = newTarget;
     notifyListeners();
   }
 
@@ -123,39 +140,28 @@ class NavigationController extends ChangeNotifier {
 
     int target;
     if (absProgress > 0.35) {
-      if (progress > 0) {
-        target = (_currentIndex - 1).clamp(0, _orderLength - 1);
-      } else {
-        target = (_currentIndex + 1).clamp(0, _orderLength - 1);
-      }
+      target = progress > 0
+          ? (_currentIndex - 1).clamp(0, _orderLength - 1)
+          : (_currentIndex + 1).clamp(0, _orderLength - 1);
     } else {
       target = _currentIndex;
     }
 
     if (target == _currentIndex) {
-      _snapBack(velocityX);
+      final spring = NavigationSpring.snapBack;
+      _simulation = SpringSimulation(spring, absProgress, 0.0, 0);
+      _animCtrl.animateWith(_simulation!);
       return;
     }
 
     _targetIndex = target;
     final dist = (_targetIndex - _currentIndex).abs();
     final spring = NavigationSpring.forDistance(dist);
-    final dir = _navDir;
-    _simulation = SpringSimulation(
-      spring,
-      _dragOffset / dir,
-      1.0,
-      velocityX.abs(),
-    );
+    final remaining = progress / _navDir;
+    final clampVel = velocityX.abs().clamp(0.0, 3000.0);
+    _simulation = SpringSimulation(spring, remaining, 1.0, clampVel);
     _animCtrl.animateWith(_simulation!);
     notifyListeners();
-  }
-
-  void _snapBack(double velocity) {
-    final spring = NavigationSpring.snapBack;
-    _simulation =
-        SpringSimulation(spring, _dragOffset.abs(), 0.0, velocity.abs());
-    _animCtrl.animateWith(_simulation!);
   }
 
   void completeTransition() {
@@ -179,91 +185,6 @@ class NavigationController extends ChangeNotifier {
       _dragOffset = 0;
       notifyListeners();
     }
-  }
-
-  int get _navDir {
-    final d = _targetIndex - _currentIndex;
-    if (d > 0) return 1;
-    if (d < 0) return -1;
-    return 1;
-  }
-
-  /// Returns the horizontal offset for a page at [index].
-  /// Uses the drag offset directly: dragging right (positive) means current
-  /// page moves right, revealing the previous page on the left.
-  /// progress=0 → 0 offset, progress=1 → full pageWidth offset.
-  double offsetForPage(int index) {
-    final pageW = _pageWidth;
-
-    if (_isDragging) {
-      final scroll = _dragOffset;
-      if (index == _currentIndex) return scroll;
-      final dir = _navDir;
-      if (dir > 0 && index > _currentIndex && index <= _targetIndex) {
-        return scroll + pageW * (_currentIndex - index);
-      }
-      if (dir < 0 && index < _currentIndex && index >= _targetIndex) {
-        return scroll + pageW * (_currentIndex - index);
-      }
-      return 0.0;
-    }
-
-    if (_animCtrl.isAnimating || _animCtrl.value > 0) {
-      final t = _animCtrl.value;
-      final dir = _navDir;
-      if (index == _currentIndex) return -dir * t * pageW;
-      if (index == _targetIndex) return dir * (1 - t) * pageW;
-    }
-
-    if (index == _currentIndex) return 0.0;
-    return _dragOffset;
-  }
-
-  double scaleForPage(int index) {
-    if (index == _currentIndex && !isAnimating && !_isDragging) return 1.0;
-
-    final progress =
-        (_dragOffset / _pageWidth).abs().clamp(0.0, 1.0);
-    if (_isDragging) {
-      if (index == _currentIndex) return 1.0 - 0.01 * progress;
-      if (index == _targetIndex) return 1.0 + 0.01 * (1 - progress);
-      return 1.0;
-    }
-
-    if (isAnimating || _animCtrl.value > 0) {
-      final t = _animCtrl.value;
-      if (index == _currentIndex) return 1.0 - 0.01 * t;
-      if (index == _targetIndex) return 1.0 + 0.01 * (1 - t);
-      return 1.0;
-    }
-
-    return 1.0;
-  }
-
-  double opacityForPage(int index) {
-    if (index == _currentIndex && !isAnimating && !_isDragging) return 1.0;
-
-    final progress =
-        (_dragOffset / _pageWidth).abs().clamp(0.0, 1.0);
-    if (_isDragging) {
-      if (index == _currentIndex) return 1.0 - 0.1 * progress;
-      if (index == _targetIndex) return 0.9 + 0.1 * (1 - progress);
-      return 0.0;
-    }
-
-    if (isAnimating || _animCtrl.value > 0) {
-      final t = _animCtrl.value;
-      if (index == _currentIndex) return 1.0 - 0.1 * t;
-      if (index == _targetIndex) return 0.9 + 0.1 * (1 - t);
-      return 0.0;
-    }
-
-    return 0.0;
-  }
-
-  bool isPageVisible(int index) {
-    if (index == _currentIndex) return true;
-    return index == _targetIndex || isAnimating || _isDragging;
   }
 
   @override
