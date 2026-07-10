@@ -356,8 +356,10 @@ class _MainShellState extends ConsumerState<_MainShell>
   void _onFabLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
     if (!_isDragSelecting) return;
     final newIndex = _findFabItemAtPosition(details.globalPosition);
-    if (newIndex != _hoveredFabIndex) {
+    if (newIndex != _hoveredFabIndex && newIndex >= 0) {
       HapticFeedback.selectionClick();
+    }
+    if (newIndex != _hoveredFabIndex) {
       setState(() => _hoveredFabIndex = newIndex);
     }
   }
