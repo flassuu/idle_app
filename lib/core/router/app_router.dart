@@ -369,6 +369,14 @@ class _MainShellState extends ConsumerState<_MainShell>
     });
   }
 
+  NavItemId? _getActiveFabItem() {
+    final currentPath = GoRouterState.of(context).uri.toString();
+    for (final item in ref.read(navFabProvider)) {
+      if (_routeForItem(item) == currentPath) return item;
+    }
+    return null;
+  }
+
   void _onFabLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
     if (!_isDragSelecting) return;
     final newIndex = _findFabItemAtPosition(details.globalPosition);
@@ -561,6 +569,7 @@ class _MainShellState extends ConsumerState<_MainShell>
                 slideY: 24,
                 child: _FabButton(
                   isOpen: _isFabMenuOpen,
+                  activeItem: _getActiveFabItem(),
                   onTap: _onFabTap,
                   onFingerDown: _onFabFingerDown,
                   onLongPressStart: _onFabEnterDragMode,
@@ -641,10 +650,11 @@ class _AnimatedNavItem extends StatelessWidget {
   }
 }
 
-// ── Animated FAB ──
+// ── Animated FAB with active item display ──
 
 class _FabButton extends StatefulWidget {
   final bool isOpen;
+  final NavItemId? activeItem;
   final VoidCallback onTap;
   final VoidCallback onFingerDown;
   final void Function(LongPressStartDetails)? onLongPressStart;
@@ -654,6 +664,7 @@ class _FabButton extends StatefulWidget {
 
   const _FabButton({
     required this.isOpen,
+    this.activeItem,
     required this.onTap,
     required this.onFingerDown,
     this.onLongPressStart,
@@ -667,38 +678,47 @@ class _FabButton extends StatefulWidget {
 }
 
 class _FabButtonState extends State<_FabButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _animController;
-  late final Animation<double> _rotation;
+    with TickerProviderStateMixin {
+  late final AnimationController _animCtrl;
+  late final AnimationController _iconCtrl;
+  NavItemId? _lastActiveItem;
+
+  static const _spring = SpringDescription(mass: 1, stiffness: 320, damping: 22);
 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
+    _animCtrl = AnimationController(
       duration: const Duration(milliseconds: 300),
       value: widget.isOpen ? 1.0 : 0.0,
       vsync: this,
     );
-    _rotation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _animController, curve: Curves.easeInOutCubic),
-    );
+    _iconCtrl = AnimationController(vsync: this);
+    if (widget.activeItem != null) _iconCtrl.value = 1.0;
   }
 
   @override
   void didUpdateWidget(_FabButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isOpen != oldWidget.isOpen) {
-      if (widget.isOpen) {
-        _animController.forward();
+      if (widget.isOpen) _animCtrl.forward();
+      else _animCtrl.reverse();
+    }
+    if (widget.activeItem != _lastActiveItem) {
+      _lastActiveItem = widget.activeItem;
+      _iconCtrl.stop();
+      if (widget.activeItem != null) {
+        _iconCtrl.animateWith(SpringSimulation(_spring, 0, 1, 0));
       } else {
-        _animController.reverse();
+        _iconCtrl.animateWith(SpringSimulation(_spring, 1, 0, 0));
       }
     }
   }
 
   @override
   void dispose() {
-    _animController.dispose();
+    _animCtrl.dispose();
+    _iconCtrl.dispose();
     super.dispose();
   }
 
@@ -711,7 +731,6 @@ class _FabButtonState extends State<_FabButton>
     _touchDownPos = e.position;
     _dragFired = false;
     widget.onFingerDown();
-
     _holdTimer = Timer(const Duration(milliseconds: 80), () {
       if (mounted && _touchDownPos != null) {
         _dragFired = true;
@@ -726,7 +745,6 @@ class _FabButtonState extends State<_FabButton>
   void _onPointerMove(PointerMoveEvent e) {
     if (_touchDownPos == null) return;
     final dist = (e.position - _touchDownPos!).distance;
-
     if (dist > 8 && !_dragFired) {
       _holdTimer?.cancel();
       _dragFired = true;
@@ -735,7 +753,6 @@ class _FabButtonState extends State<_FabButton>
         localPosition: e.localPosition,
       ));
     }
-
     if (_dragFired) {
       widget.onLongPressMoveUpdate?.call(LongPressMoveUpdateDetails(
         globalPosition: e.position,
@@ -763,9 +780,7 @@ class _FabButtonState extends State<_FabButton>
 
   void _onPointerCancel(PointerCancelEvent e) {
     _holdTimer?.cancel();
-    if (_dragFired) {
-      widget.onLongPressCancel?.call();
-    }
+    if (_dragFired) widget.onLongPressCancel?.call();
     _touchDownPos = null;
     _dragFired = false;
   }
@@ -773,17 +788,26 @@ class _FabButtonState extends State<_FabButton>
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isClosed = _animCtrl.value == 0;
+    final showActive = isClosed && widget.activeItem != null;
+    final iconProgress = _animCtrl.value > 0
+        ? 1.0
+        : _iconCtrl.value.clamp(0.0, 1.0);
+
     return Listener(
       onPointerDown: _onPointerDown,
       onPointerMove: _onPointerMove,
       onPointerUp: _onPointerUp,
       onPointerCancel: _onPointerCancel,
       child: AnimatedBuilder(
-        animation: _rotation,
+        animation: Listenable.merge([_animCtrl, _iconCtrl]),
         builder: (ctx, _) {
-          final value = _rotation.value;
-          return Container(
-            width: 56,
+          final value = _animCtrl.value;
+          final iconScale = 1.0 + iconProgress * 0.06;
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutBack,
+            width: showActive ? 140 : 56,
             height: 56,
             decoration: BoxDecoration(
               color: Color.lerp(
@@ -800,17 +824,43 @@ class _FabButtonState extends State<_FabButton>
                 ),
               ],
             ),
-            child: Transform.rotate(
-              angle: value * (3.14159 / 2),
-              child: Icon(
-                value > 0.5 ? Icons.close_rounded : Icons.menu_rounded,
-                color: Color.lerp(
-                  colorScheme.onPrimaryContainer,
-                  colorScheme.onPrimary,
-                  value,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(width: 14),
+                Transform.rotate(
+                  angle: value * 1.5708,
+                  child: Transform.scale(
+                    scale: iconScale,
+                    child: Icon(
+                      _animCtrl.value > 0
+                          ? Icons.close_rounded
+                          : widget.activeItem?.icon ?? Icons.menu_rounded,
+                      color: Color.lerp(
+                        colorScheme.onPrimaryContainer,
+                        colorScheme.onPrimary,
+                        value,
+                      ),
+                      size: 28,
+                    ),
+                  ),
                 ),
-                size: 28,
-              ),
+                if (showActive) ...[
+                  const SizedBox(width: 8),
+                  AnimatedScale(
+                    scale: showActive ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOutBack,
+                    child: Text(
+                      widget.activeItem!.label,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: colorScheme.onPrimaryContainer,
+                          ),
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                ],
+              ],
             ),
           );
         },
