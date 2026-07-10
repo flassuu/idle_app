@@ -1,13 +1,13 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../back_navigation/app_back_service.dart';
 import '../localization/app_localizations.dart';
-import '../navigation/navigation_controller.dart';
-import '../navigation/navigation_providers.dart';
-import '../navigation/navigation_toolbar.dart';
 import '../settings/app_settings.dart';
 import '../settings/settings_providers.dart';
 import '../../shared/widgets/smooth_appear_animation.dart';
@@ -118,19 +118,23 @@ class _MainShellState extends ConsumerState<_MainShell>
   static const _fabStaggerMs = 50;
   static const _fabItemAnimMs = 200;
   static const _fabTotalMs = 300;
+  static const _swipeThreshold = 30.0;
+  static const _transitionMs = 300;
 
-  late final NavigationController _navCtrl;
   late final AnimationController _fabAnimController;
   late List<CurvedAnimation> _fabItemAnimations;
-  AppBackService? _backService;
-
+  late final AnimationController _transitionCtrl;
+  String _lastDirection = 'left';
   bool _isFabMenuOpen = false;
-  bool _isInNavMode = false;
-  int _toolbarHighlightIndex = 0;
-  int? _gesturePointer;
-  double _gestureStartX = 0;
-  bool _subRoute = false;
-  final List<_VelSample> _vel = [];
+  bool _isDragSelecting = false;
+  int _hoveredFabIndex = -1;
+  final List<GlobalKey> _fabItemKeys = [];
+  int? _swipePointer;
+  double _swipeStartX = 0;
+  ui.Image? _capturedImage;
+  bool _navigating = false;
+  final _repaintKey = GlobalKey();
+  AppBackService? _backService;
 
   String _routeForItem(NavItemId item) {
     switch (item) {
@@ -145,179 +149,91 @@ class _MainShellState extends ConsumerState<_MainShell>
     }
   }
 
-  Widget _buildPage(NavItemId item) {
-    switch (item) {
-      case NavItemId.tasks: return const TodoListScreen();
-      case NavItemId.habits: return const HabitListScreen();
-      case NavItemId.home: return const HomeScreen();
-      case NavItemId.projects: return const ProjectsScreen();
-      case NavItemId.pomodoro: return const PomodoroScreen();
-      case NavItemId.addictions: return const AddictionsScreen();
-      case NavItemId.stats: return const StatsScreen();
-      case NavItemId.settings: return const SettingsScreen();
-    }
+  String _transitionDirection(NavItemId target) {
+    final currentPath = GoRouterState.of(context).uri.toString();
+    final order = [...ref.read(navToolbarProvider), ...ref.read(navFabProvider)];
+    final fromIdx = order.indexWhere((e) => _routeForItem(e) == currentPath);
+    final toIdx = order.indexOf(target);
+    if (fromIdx < 0 || toIdx < 0) return 'left';
+    return toIdx > fromIdx ? 'left' : 'right';
   }
 
-  void _onNavSettled() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final order = [...ref.read(navToolbarProvider), ...ref.read(navFabProvider)];
-      if (_navCtrl.currentIndex >= 0 && _navCtrl.currentIndex < order.length) {
-        final item = order[_navCtrl.currentIndex];
-        final route = _routeForItem(item);
-        final currentPath = GoRouterState.of(context).uri.toString();
-        if (route != currentPath) {
+  Future<void> _captureAndGo(String route, String dir) async {
+    if (_navigating) return;
+    _navigating = true;
+    _lastDirection = dir;
+    final boundary = _repaintKey.currentContext?.findRenderObject();
+    if (boundary is RenderRepaintBoundary) {
+      try {
+        final image = await boundary.toImage(pixelRatio: 1.0);
+        if (!mounted) {
+          _navigating = false;
+          return;
+        }
+        context.go(route);
+        setState(() {
+          _capturedImage?.dispose();
+          _capturedImage = image;
+        });
+        _transitionCtrl.forward(from: 0);
+      } catch (_) {
+        if (mounted) {
           context.go(route);
         }
       }
-    });
+    } else {
+      context.go(route);
+    }
+    _navigating = false;
   }
 
-  void _goToItemByIndex(int index) {
-    final order = [...ref.read(navToolbarProvider), ...ref.read(navFabProvider)];
-    if (index < 0 || index >= order.length) return;
-    final route = _routeForItem(order[index]);
+  void _navigateTo(NavItemId item) {
+    final route = _routeForItem(item);
     final currentPath = GoRouterState.of(context).uri.toString();
     if (route == currentPath) return;
-    _navCtrl.goToPage(index);
+    _captureAndGo(route, _transitionDirection(item));
   }
 
-  void _onToolbarTap(int index) {
-    if (_isInNavMode) return;
-    HapticFeedback.selectionClick();
-    _goToItemByIndex(index);
-  }
-
-  void _onLongPressStart(int index) {
-    _isInNavMode = true;
-    _toolbarHighlightIndex = index;
-    setState(() {});
-  }
-
-  void _onLongPressMove(int index) {
-    _toolbarHighlightIndex = index;
-    setState(() {});
-  }
-
-  void _onLongPressEnd() {
-    if (!_isInNavMode) return;
-    _isInNavMode = false;
-    final targetIdx = _toolbarHighlightIndex;
-    if (targetIdx != _navCtrl.currentIndex) {
-      _goToItemByIndex(targetIdx);
-    }
-    setState(() {});
-  }
-
-  void _onPointerDown(PointerDownEvent e) {
-    if (_isFabMenuOpen || _isInNavMode) return;
-    _gesturePointer = e.pointer;
-    _gestureStartX = e.position.dx;
-    _vel.clear();
-  }
-
-  void _onPointerMove(PointerMoveEvent e) {
-    if (e.pointer != _gesturePointer) return;
-    final dx = e.position.dx - _gestureStartX;
-    _vel.add(_VelSample(e.position.dx, DateTime.now().millisecondsSinceEpoch));
-    if (_vel.length > 5) _vel.removeAt(0);
-    if (!_navCtrl.isDragging) {
-      _navCtrl.startDrag();
-    }
-    _navCtrl.updateDrag(dx);
-  }
-
-  void _onPointerUp(PointerUpEvent e) {
-    if (e.pointer != _gesturePointer) return;
-    _gesturePointer = null;
-    if (_navCtrl.isDragging) {
-      double vx = 0;
-      if (_vel.length >= 2) {
-        final first = _vel.first;
-        final last = _vel.last;
-        final dt = last.time - first.time;
-        if (dt > 0) vx = (last.x - first.x) / dt * 1000;
-      }
-      _navCtrl.endDrag(vx);
-    }
-    _vel.clear();
-  }
-
-  void _onPointerCancel(PointerCancelEvent e) {
-    if (e.pointer != _gesturePointer) return;
-    _gesturePointer = null;
-    if (_navCtrl.isDragging) {
-      _navCtrl.endDrag(0);
-    }
-    _vel.clear();
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _navCtrl = NavigationController(
-      vsync: this,
-      orderLength: 1,
-      initialIndex: 0,
-      onTransitionCompleted: _onNavSettled,
-    );
-
-    _fabAnimController = AnimationController(
-      duration: const Duration(milliseconds: _fabTotalMs),
-      vsync: this,
-    );
-    _fabItemAnimations = [];
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final order = [...ref.read(navToolbarProvider), ...ref.read(navFabProvider)];
-      final currentPath = GoRouterState.of(context).uri.toString();
-      final idx = navIndexForRoute(order, currentPath);
-      _navCtrl.updateOrder(order.length);
-      _navCtrl.jumpToPage(idx);
-      _subRoute = currentPath.split('/').length > 2;
-      setState(() {});
-    });
-
-    ShellController._goToTab = (int index) {
-      const items = [NavItemId.tasks, NavItemId.habits, NavItemId.home];
-      if (index >= 0 && index < items.length) {
-        final order = [...ref.read(navToolbarProvider), ...ref.read(navFabProvider)];
-        final itemIdx = order.indexOf(items[index]);
-        if (itemIdx >= 0) _goToItemByIndex(itemIdx);
-      }
-    };
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _backService ??= AppBackService(
-      router: GoRouter.of(context),
-      shellNavigatorKey: _shellNavigatorKey,
-    );
+  void _onToolbarTap(NavItemId item) {
+    final route = _routeForItem(item);
     final currentPath = GoRouterState.of(context).uri.toString();
-    final isSub = currentPath.split('/').length > 2;
-    if (isSub != _subRoute) {
-      _subRoute = isSub;
-      if (!isSub) {
-        final order = [...ref.read(navToolbarProvider), ...ref.read(navFabProvider)];
-        final idx = navIndexForRoute(order, currentPath);
-        _navCtrl.jumpToPage(idx);
-      }
-    } else if (!isSub) {
-      final order = [...ref.read(navToolbarProvider), ...ref.read(navFabProvider)];
-      final idx = navIndexForRoute(order, currentPath);
-      if (idx != _navCtrl.currentIndex) {
-        _navCtrl.jumpToPage(idx);
-      }
+    if (route == currentPath) return;
+    HapticFeedback.selectionClick();
+    _captureAndGo(route, _transitionDirection(item));
+  }
+
+  void _swipeNavigate(int offset) {
+    final order = [...ref.read(navToolbarProvider), ...ref.read(navFabProvider)];
+    final currentPath = GoRouterState.of(context).uri.toString();
+    final fromIdx = order.indexWhere((e) => _routeForItem(e) == currentPath);
+    if (fromIdx < 0) return;
+    final toIdx = (fromIdx + offset).clamp(0, order.length - 1);
+    if (toIdx == fromIdx) return;
+    final dir = toIdx > fromIdx ? 'left' : 'right';
+    _captureAndGo(_routeForItem(order[toIdx]), dir);
+  }
+
+  void _onSwipeDown(PointerDownEvent e) {
+    _swipePointer = e.pointer;
+    _swipeStartX = e.position.dx;
+  }
+
+  void _onSwipeUp(PointerUpEvent e) {
+    if (e.pointer != _swipePointer) return;
+    final dx = e.position.dx - _swipeStartX;
+    if (dx.abs() > _swipeThreshold) {
+      _swipeNavigate(dx > 0 ? -1 : 1);
     }
+    _swipePointer = null;
+  }
+
+  void _onSwipeCancel(PointerCancelEvent e) {
+    if (e.pointer != _swipePointer) return;
+    _swipePointer = null;
   }
 
   void _initFabAnim(int count) {
-    for (final a in _fabItemAnimations) {
-      a.dispose();
-    }
+    for (final a in _fabItemAnimations) { a.dispose(); }
     _fabItemAnimations = List.generate(count, (i) {
       final ri = count - 1 - i;
       final start = (ri * _fabStaggerMs) / _fabTotalMs;
@@ -333,6 +249,43 @@ class _MainShellState extends ConsumerState<_MainShell>
     });
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _backService ??= AppBackService(
+      router: GoRouter.of(context),
+      shellNavigatorKey: _shellNavigatorKey,
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _transitionCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: _transitionMs),
+    );
+    _transitionCtrl.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        setState(() {
+          _transitionCtrl.reset();
+          _capturedImage = null;
+        });
+      }
+    });
+    ShellController._goToTab = (int index) {
+      const items = [NavItemId.tasks, NavItemId.habits, NavItemId.home];
+      if (index >= 0 && index < items.length) {
+        _navigateTo(items[index]);
+      }
+    };
+    _fabAnimController = AnimationController(
+      duration: const Duration(milliseconds: _fabTotalMs),
+      vsync: this,
+    );
+    _fabItemAnimations = [];
+  }
+
   void _syncFabAnimations(int count) {
     if (_fabItemAnimations.length == count) return;
     _isFabMenuOpen = false;
@@ -341,7 +294,17 @@ class _MainShellState extends ConsumerState<_MainShell>
     _initFabAnim(count);
   }
 
+  void _initFabItemKeys(int count) {
+    while (_fabItemKeys.length < count) {
+      _fabItemKeys.add(GlobalKey());
+    }
+    while (_fabItemKeys.length > count) {
+      _fabItemKeys.removeLast();
+    }
+  }
+
   void _toggleFabMenu() {
+    if (_isDragSelecting) return;
     HapticFeedback.lightImpact();
     final fabCount = ref.read(navFabProvider).length;
     _syncFabAnimations(fabCount);
@@ -357,152 +320,110 @@ class _MainShellState extends ConsumerState<_MainShell>
     HapticFeedback.selectionClick();
     _fabAnimController.stop();
     _fabAnimController.reset();
-    setState(() => _isFabMenuOpen = false);
+    setState(() {
+      _isFabMenuOpen = false;
+      _isDragSelecting = false;
+    });
     action?.call();
+  }
+
+  void _closeFabMenuSmooth() {
+    _fabAnimController.stop();
+    _fabAnimController.reverse();
+    setState(() {
+      _isFabMenuOpen = false;
+      _isDragSelecting = false;
+      _hoveredFabIndex = -1;
+    });
+  }
+
+  // ── Long-press drag selection ──
+
+  void _onFabLongPressStart(LongPressStartDetails details) {
+    HapticFeedback.lightImpact();
+    final fabCount = ref.read(navFabProvider).length;
+    _syncFabAnimations(fabCount);
+    _initFabItemKeys(fabCount);
+    setState(() {
+      _isFabMenuOpen = true;
+      _isDragSelecting = true;
+      _hoveredFabIndex = -1;
+    });
+    _fabAnimController.forward();
+  }
+
+  void _onFabLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
+    if (!_isDragSelecting) return;
+    final newIndex = _findFabItemAtPosition(details.globalPosition);
+    if (newIndex != _hoveredFabIndex) {
+      setState(() => _hoveredFabIndex = newIndex);
+    }
+  }
+
+  void _onFabLongPressEnd(LongPressEndDetails details) {
+    if (!_isDragSelecting) return;
+    if (_hoveredFabIndex >= 0) {
+      final items = ref.read(navFabProvider);
+      if (_hoveredFabIndex < items.length) {
+        HapticFeedback.selectionClick();
+        _closeFabMenuThen(() => _navigateTo(items[_hoveredFabIndex]));
+      }
+    } else {
+      _closeFabMenuSmooth();
+    }
+  }
+
+  void _onFabLongPressCancel() {
+    if (!_isDragSelecting) return;
+    _closeFabMenuSmooth();
+  }
+
+  int _findFabItemAtPosition(Offset globalPos) {
+    for (int i = 0; i < _fabItemKeys.length; i++) {
+      final ctx = _fabItemKeys[i].currentContext;
+      if (ctx == null) continue;
+      final box = ctx.findRenderObject() as RenderBox?;
+      if (box == null) continue;
+      final localPos = box.globalToLocal(globalPos);
+      if (box.paintBounds.contains(localPos)) return i;
+    }
+    return -1;
   }
 
   @override
   void dispose() {
     ShellController._goToTab = null;
-    _navCtrl.dispose();
-    for (final a in _fabItemAnimations) {
-      a.dispose();
-    }
+    _transitionCtrl.dispose();
+    for (final a in _fabItemAnimations) { a.dispose(); }
     _fabAnimController.dispose();
+    _capturedImage?.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final toolbarItems = ref.watch(navToolbarProvider);
-    final fabItems = ref.watch(navFabProvider);
-    final order = [...toolbarItems, ...fabItems];
-    _navCtrl.updateOrder(order.length);
-    _navCtrl.setPageWidth(context.size?.width ?? 400);
-
-    _syncFabAnimations(fabItems.length);
-    final showFabMenu = _fabAnimController.value > 0 || _isFabMenuOpen;
-    final isTransitioning = _navCtrl.isAnimating || _navCtrl.isDragging;
-
-    Widget pageBody;
-    if (_subRoute) {
-      pageBody = widget.child;
-    } else {
-      pageBody = AnimatedBuilder(
-        animation: _navCtrl,
-        builder: (ctx, _) {
-          return Stack(
-            children: [
-              for (int i = 0; i < order.length; i++)
-                Positioned.fill(
-                  key: ValueKey('p$i'),
-                  child: IgnorePointer(
-                    ignoring: isTransitioning || i != _navCtrl.currentIndex,
-                    child: RepaintBoundary(
-                      child: Transform.translate(
-                        offset: Offset(_navCtrl.offsetForPage(i), 0),
-                        child: Transform.scale(
-                          scale: _navCtrl.scaleForPage(i),
-                          child: Opacity(
-                            opacity: _navCtrl.opacityForPage(i),
-                            child: _buildPage(order[i]),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+  Widget _buildToolbar(ColorScheme cs, List<NavItemId> items) {
+    final currentPath = GoRouterState.of(context).uri.toString();
+    return Container(
+      height: 56,
+      decoration: BoxDecoration(
+        color: cs.surfaceContainer,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: items.map((item) {
+          return _AnimatedNavItem(
+            icon: item.icon,
+            label: item.label,
+            isSelected: _routeForItem(item) == currentPath,
+            onTap: () => _onToolbarTap(item),
           );
-        },
-      );
-      pageBody = Stack(
-        children: [
-          pageBody,
-          Positioned.fill(
-            child: Listener(
-              behavior: HitTestBehavior.translucent,
-              onPointerDown: _onPointerDown,
-              onPointerMove: _onPointerMove,
-              onPointerUp: _onPointerUp,
-              onPointerCancel: _onPointerCancel,
-            ),
-          ),
-        ],
-      );
-    }
-
-    final toolbarData = NavToolbarData(
-      activeIndex: _navCtrl.currentIndex,
-      highlightIndex: _isInNavMode ? _toolbarHighlightIndex : null,
-      isInNavMode: _isInNavMode,
-      itemCount: toolbarItems.length,
-    );
-
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return;
-        _backService?.handleBack(
-          context,
-          AppLocalizations.of(context).swipeAgainToExit,
-        );
-      },
-      child: Scaffold(
-        body: Stack(
-          children: [
-            pageBody,
-            if (showFabMenu)
-              Positioned.fill(
-                child: GestureDetector(
-                  onTap: _toggleFabMenu,
-                  child: Container(color: Colors.transparent),
-                ),
-              ),
-            if (showFabMenu)
-              Positioned(
-                right: 12,
-                bottom: 20,
-                child: _buildSpeedDial(colorScheme, fabItems),
-              ),
-          ],
-        ),
-        bottomNavigationBar: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-          child: Row(
-            children: [
-              Expanded(
-                child: SmoothAppearAnimation(
-                  delayMs: 80,
-                  child: AppNavToolbar(
-                    items: toolbarItems,
-                    data: toolbarData,
-                    onTap: _onToolbarTap,
-                    onLongPressStart: _onLongPressStart,
-                    onLongPressMove: _onLongPressMove,
-                    onLongPressEnd: _onLongPressEnd,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              SmoothAppearAnimation(
-                delayMs: 120,
-                slideX: 24,
-                slideY: 24,
-                child: _FabButton(
-                  isOpen: _isFabMenuOpen,
-                  onTap: _toggleFabMenu,
-                ),
-              ),
-            ],
-          ),
-        ),
+        }).toList(),
       ),
     );
   }
 
   Widget _buildSpeedDial(ColorScheme cs, List<NavItemId> items) {
+    _initFabItemKeys(items.length);
     return IgnorePointer(
       ignoring: _fabAnimController.value < 1 && !_isFabMenuOpen,
       child: SizedBox(
@@ -514,12 +435,12 @@ class _MainShellState extends ConsumerState<_MainShell>
             return Padding(
               padding: EdgeInsets.only(bottom: i < items.length - 1 ? 8 : 0),
               child: _SpeedDialItem(
+                key: _fabItemKeys[i],
                 animation: _fabItemAnimations[i],
                 icon: items[i].icon,
                 label: items[i].label,
-                onTap: () => _closeFabMenuThen(() => _goToItemByIndex(
-                    [...ref.read(navToolbarProvider), ...ref.read(navFabProvider)]
-                        .indexOf(items[i]))),
+                isHovered: _isDragSelecting && _hoveredFabIndex == i,
+                onTap: () => _closeFabMenuThen(() => _navigateTo(items[i])),
               ),
             );
           }),
@@ -527,12 +448,176 @@ class _MainShellState extends ConsumerState<_MainShell>
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final toolbarItems = ref.watch(navToolbarProvider);
+    final fabItems = ref.watch(navFabProvider);
+
+    _syncFabAnimations(fabItems.length);
+    final showFabMenu = _fabAnimController.value > 0 || _isFabMenuOpen;
+    final isLeft = _lastDirection == 'left';
+
+    Widget body;
+    if (_capturedImage != null) {
+      body = Stack(
+        children: [
+          SlideTransition(
+            position: Tween<Offset>(
+              begin: Offset.zero,
+              end: isLeft ? const Offset(-1.0, 0) : const Offset(1.0, 0),
+            ).animate(CurvedAnimation(
+              parent: _transitionCtrl,
+              curve: Curves.easeInOutCubic,
+            )),
+            child: RawImage(
+              image: _capturedImage!,
+              fit: BoxFit.cover,
+            ),
+          ),
+          SlideTransition(
+            position: Tween<Offset>(
+              begin: isLeft ? const Offset(1.0, 0) : const Offset(-1.0, 0),
+              end: Offset.zero,
+            ).animate(CurvedAnimation(
+              parent: _transitionCtrl,
+              curve: Curves.easeInOutCubic,
+            )),
+            child: widget.child,
+          ),
+        ],
+      );
+    } else {
+      body = RepaintBoundary(
+        key: _repaintKey,
+        child: widget.child,
+      );
+    }
+
+    debugPrint('══════ _MainShell.build: PopScope rendered ══════');
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        debugPrint('══════ POP SCOPE CALLED didPop=$didPop ══════');
+        if (didPop) return;
+        _backService?.handleBack(context, AppLocalizations.of(context).swipeAgainToExit);
+      },
+      child: Scaffold(
+      body: Stack(
+        children: [
+          body,
+          if (!_isDragSelecting && _isFabMenuOpen)
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: _toggleFabMenu,
+                child: Container(color: Colors.transparent),
+              ),
+            ),
+          if (showFabMenu)
+            Positioned(
+              right: 12,
+              bottom: 20,
+              child: _buildSpeedDial(colorScheme, fabItems),
+            ),
+        ],
+      ),
+      bottomNavigationBar: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+        child: Row(
+          children: [
+            Expanded(
+              child: Listener(
+                onPointerDown: _onSwipeDown,
+                onPointerUp: _onSwipeUp,
+                onPointerCancel: _onSwipeCancel,
+                child: _buildToolbar(colorScheme, toolbarItems),
+              ),
+            ),
+            const SizedBox(width: 12),
+              SmoothAppearAnimation(
+                delayMs: 120,
+                slideX: 24,
+                slideY: 24,
+                child: _FabButton(
+                  isOpen: _isFabMenuOpen,
+                  onTap: _toggleFabMenu,
+                  onLongPressStart: _onFabLongPressStart,
+                  onLongPressMoveUpdate: _onFabLongPressMoveUpdate,
+                  onLongPressEnd: _onFabLongPressEnd,
+                  onLongPressCancel: _onFabLongPressCancel,
+                ),
+              ),
+          ],
+        ),
+      ),
+      ),
+    );
+  }
 }
 
-class _VelSample {
-  final double x;
-  final int time;
-  _VelSample(this.x, this.time);
+// ── Animated nav item ──
+
+class _AnimatedNavItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _AnimatedNavItem({
+    required this.icon,
+    required this.label,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? colorScheme.secondaryContainer : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 24,
+                color: isSelected
+                    ? colorScheme.onSecondaryContainer
+                    : colorScheme.onSurfaceVariant),
+            AnimatedOpacity(
+              duration: const Duration(milliseconds: 150),
+              opacity: isSelected ? 1.0 : 0.0,
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOutCubic,
+                alignment: Alignment.centerLeft,
+                child: isSelected
+                    ? Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Text(label,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(
+                                  color: colorScheme.onSecondaryContainer,
+                                )),
+                      )
+                    : const SizedBox(width: 0, height: 24),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 // ── Animated FAB ──
@@ -540,8 +625,19 @@ class _VelSample {
 class _FabButton extends StatefulWidget {
   final bool isOpen;
   final VoidCallback onTap;
+  final void Function(LongPressStartDetails)? onLongPressStart;
+  final void Function(LongPressMoveUpdateDetails)? onLongPressMoveUpdate;
+  final void Function(LongPressEndDetails)? onLongPressEnd;
+  final VoidCallback? onLongPressCancel;
 
-  const _FabButton({required this.isOpen, required this.onTap});
+  const _FabButton({
+    required this.isOpen,
+    required this.onTap,
+    this.onLongPressStart,
+    this.onLongPressMoveUpdate,
+    this.onLongPressEnd,
+    this.onLongPressCancel,
+  });
 
   @override
   State<_FabButton> createState() => _FabButtonState();
@@ -588,6 +684,10 @@ class _FabButtonState extends State<_FabButton>
     final colorScheme = Theme.of(context).colorScheme;
     return GestureDetector(
       onTap: widget.onTap,
+      onLongPressStart: widget.onLongPressStart,
+      onLongPressMoveUpdate: widget.onLongPressMoveUpdate,
+      onLongPressEnd: widget.onLongPressEnd,
+      onLongPressCancel: widget.onLongPressCancel,
       child: AnimatedBuilder(
         animation: _rotation,
         builder: (ctx, _) {
@@ -635,53 +735,74 @@ class _SpeedDialItem extends StatelessWidget {
   final Animation<double> animation;
   final IconData icon;
   final String label;
+  final bool isHovered;
   final VoidCallback onTap;
 
   const _SpeedDialItem({
+    super.key,
     required this.animation,
     required this.icon,
     required this.label,
+    required this.isHovered,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final hoverScale = isHovered ? 1.1 : 1.0;
+    final hoverRadius = isHovered ? 24.0 : 16.0;
     return AnimatedBuilder(
       animation: animation,
       builder: (ctx, child) {
         final value = animation.value;
+        final baseScale = 0.1 + 0.9 * value;
         return Opacity(
           opacity: value,
           child: Transform.translate(
             offset: Offset(40 * (1 - value), 60 * (1 - value)),
             child: Transform.scale(
-              scale: 0.1 + 0.9 * value,
+              scale: baseScale * hoverScale,
               child: child,
             ),
           ),
         );
       },
-      child: Material(
-        color: colorScheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
-        elevation: 2,
-        shadowColor: colorScheme.shadow,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                Icon(icon, size: 22, color: colorScheme.onSurface),
-                const Spacer(),
-                Text(label,
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyMedium
-                        ?.copyWith(color: colorScheme.onSurface)),
-              ],
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: isHovered ? colorScheme.secondaryContainer : colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(hoverRadius),
+          boxShadow: [
+            BoxShadow(
+              color: colorScheme.shadow.withValues(alpha: isHovered ? 0.3 : 0.15),
+              blurRadius: isHovered ? 10 : 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(hoverRadius),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  Icon(icon, size: 22, color: isHovered ? colorScheme.onSecondaryContainer : colorScheme.onSurface),
+                  const Spacer(),
+                  Text(label,
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyMedium
+                          ?.copyWith(
+                            color: isHovered ? colorScheme.onSecondaryContainer : colorScheme.onSurface,
+                            fontWeight: isHovered ? FontWeight.w600 : FontWeight.normal,
+                          )),
+                ],
+              ),
             ),
           ),
         ),
