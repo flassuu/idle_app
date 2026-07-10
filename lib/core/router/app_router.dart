@@ -843,13 +843,15 @@ class _SpeedDialItem extends StatelessWidget {
     return AnimatedBuilder(
       animation: animation,
       builder: (ctx, child) {
-        final value = animation.value;
+        final raw = animation.value;
+        final clamped = raw.clamp(0.0, 1.0);
+        final overshoot = raw > 1.0 ? 1.0 + (raw - 1.0) * 0.3 : raw;
         return Opacity(
-          opacity: value,
+          opacity: clamped,
           child: Transform.translate(
-            offset: Offset(40 * (1 - value), 60 * (1 - value)),
+            offset: Offset(40 * (1 - overshoot), 60 * (1 - overshoot)),
             child: Transform.scale(
-              scale: 0.1 + 0.9 * value,
+              scale: 0.1 + 0.9 * overshoot,
               child: child,
             ),
           ),
