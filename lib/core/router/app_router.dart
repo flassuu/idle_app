@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -356,6 +357,7 @@ class _MainShellState extends ConsumerState<_MainShell>
     if (!_isDragSelecting) return;
     final newIndex = _findFabItemAtPosition(details.globalPosition);
     if (newIndex != _hoveredFabIndex) {
+      HapticFeedback.selectionClick();
       setState(() => _hoveredFabIndex = newIndex);
     }
   }
@@ -682,12 +684,34 @@ class _FabButtonState extends State<_FabButton>
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return GestureDetector(
-      onTap: widget.onTap,
-      onLongPressStart: widget.onLongPressStart,
-      onLongPressMoveUpdate: widget.onLongPressMoveUpdate,
-      onLongPressEnd: widget.onLongPressEnd,
-      onLongPressCancel: widget.onLongPressCancel,
+    return RawGestureDetector(
+      gestures: <Type, GestureRecognizerFactory>{
+        TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+          () => TapGestureRecognizer(),
+          (instance) {
+            instance.onTap = widget.onTap;
+          },
+        ),
+        LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+          () => LongPressGestureRecognizer(
+            duration: const Duration(milliseconds: 200),
+          ),
+          (instance) {
+            if (widget.onLongPressStart != null) {
+              instance.onLongPressStart = widget.onLongPressStart;
+            }
+            if (widget.onLongPressMoveUpdate != null) {
+              instance.onLongPressMoveUpdate = widget.onLongPressMoveUpdate;
+            }
+            if (widget.onLongPressEnd != null) {
+              instance.onLongPressEnd = widget.onLongPressEnd;
+            }
+            if (widget.onLongPressCancel != null) {
+              instance.onLongPressCancel = widget.onLongPressCancel;
+            }
+          },
+        ),
+      },
       child: AnimatedBuilder(
         animation: _rotation,
         builder: (ctx, _) {
@@ -750,19 +774,17 @@ class _SpeedDialItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final hoverScale = isHovered ? 1.1 : 1.0;
     final hoverRadius = isHovered ? 24.0 : 16.0;
     return AnimatedBuilder(
       animation: animation,
       builder: (ctx, child) {
         final value = animation.value;
-        final baseScale = 0.1 + 0.9 * value;
         return Opacity(
           opacity: value,
           child: Transform.translate(
             offset: Offset(40 * (1 - value), 60 * (1 - value)),
             child: Transform.scale(
-              scale: baseScale * hoverScale,
+              scale: 0.1 + 0.9 * value,
               child: child,
             ),
           ),
@@ -772,12 +794,14 @@ class _SpeedDialItem extends StatelessWidget {
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          color: isHovered ? colorScheme.secondaryContainer : colorScheme.surfaceContainerHigh,
+          color: isHovered
+              ? colorScheme.surfaceBright
+              : colorScheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(hoverRadius),
           boxShadow: [
             BoxShadow(
               color: colorScheme.shadow.withValues(alpha: isHovered ? 0.3 : 0.15),
-              blurRadius: isHovered ? 10 : 4,
+              blurRadius: isHovered ? 8 : 4,
               offset: const Offset(0, 2),
             ),
           ],
@@ -791,16 +815,13 @@ class _SpeedDialItem extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               child: Row(
                 children: [
-                  Icon(icon, size: 22, color: isHovered ? colorScheme.onSecondaryContainer : colorScheme.onSurface),
+                  Icon(icon, size: 22, color: colorScheme.onSurface),
                   const Spacer(),
                   Text(label,
                       style: Theme.of(context)
                           .textTheme
                           .bodyMedium
-                          ?.copyWith(
-                            color: isHovered ? colorScheme.onSecondaryContainer : colorScheme.onSurface,
-                            fontWeight: isHovered ? FontWeight.w600 : FontWeight.normal,
-                          )),
+                          ?.copyWith(color: colorScheme.onSurface)),
                 ],
               ),
             ),
