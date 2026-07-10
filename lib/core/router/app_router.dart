@@ -1,6 +1,6 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -244,7 +244,7 @@ class _MainShellState extends ConsumerState<_MainShell>
         curve: Interval(
           start.clamp(0.0, 1.0),
           end.clamp(0.0, 1.0),
-          curve: Curves.easeOutCubic,
+          curve: Curves.easeOutBack,
         ),
       );
     });
@@ -338,19 +338,34 @@ class _MainShellState extends ConsumerState<_MainShell>
     });
   }
 
-  // ── Long-press drag selection ──
+  // ── Instant touch + drag selection ──
 
-  void _onFabLongPressStart(LongPressStartDetails details) {
+  bool _fabWasOpenBeforeTouch = false;
+
+  void _onFabFingerDown() {
+    _fabWasOpenBeforeTouch = _isFabMenuOpen;
+    if (!_isFabMenuOpen) {
+      final fabCount = ref.read(navFabProvider).length;
+      _syncFabAnimations(fabCount);
+      _initFabItemKeys(fabCount);
+      setState(() => _isFabMenuOpen = true);
+      _fabAnimController.forward();
+    }
+  }
+
+  void _onFabTap() {
+    if (_isDragSelecting) return;
+    if (_fabWasOpenBeforeTouch) {
+      _closeFabMenuSmooth();
+    }
+  }
+
+  void _onFabEnterDragMode(LongPressStartDetails details) {
     HapticFeedback.lightImpact();
-    final fabCount = ref.read(navFabProvider).length;
-    _syncFabAnimations(fabCount);
-    _initFabItemKeys(fabCount);
     setState(() {
-      _isFabMenuOpen = true;
       _isDragSelecting = true;
       _hoveredFabIndex = -1;
     });
-    _fabAnimController.forward();
   }
 
   void _onFabLongPressMoveUpdate(LongPressMoveUpdateDetails details) {
@@ -545,8 +560,9 @@ class _MainShellState extends ConsumerState<_MainShell>
                 slideY: 24,
                 child: _FabButton(
                   isOpen: _isFabMenuOpen,
-                  onTap: _toggleFabMenu,
-                  onLongPressStart: _onFabLongPressStart,
+                  onTap: _onFabTap,
+                  onFingerDown: _onFabFingerDown,
+                  onLongPressStart: _onFabEnterDragMode,
                   onLongPressMoveUpdate: _onFabLongPressMoveUpdate,
                   onLongPressEnd: _onFabLongPressEnd,
                   onLongPressCancel: _onFabLongPressCancel,
@@ -629,6 +645,7 @@ class _AnimatedNavItem extends StatelessWidget {
 class _FabButton extends StatefulWidget {
   final bool isOpen;
   final VoidCallback onTap;
+  final VoidCallback onFingerDown;
   final void Function(LongPressStartDetails)? onLongPressStart;
   final void Function(LongPressMoveUpdateDetails)? onLongPressMoveUpdate;
   final void Function(LongPressEndDetails)? onLongPressEnd;
@@ -637,6 +654,7 @@ class _FabButton extends StatefulWidget {
   const _FabButton({
     required this.isOpen,
     required this.onTap,
+    required this.onFingerDown,
     this.onLongPressStart,
     this.onLongPressMoveUpdate,
     this.onLongPressEnd,
@@ -683,37 +701,82 @@ class _FabButtonState extends State<_FabButton>
     super.dispose();
   }
 
+  // ── Instant touch state ──
+  Offset? _touchDownPos;
+  Timer? _holdTimer;
+  bool _dragFired = false;
+
+  void _onPointerDown(PointerDownEvent e) {
+    _touchDownPos = e.position;
+    _dragFired = false;
+    widget.onFingerDown();
+
+    _holdTimer = Timer(const Duration(milliseconds: 80), () {
+      if (mounted && _touchDownPos != null) {
+        _dragFired = true;
+        widget.onLongPressStart?.call(LongPressStartDetails(
+          globalPosition: e.position,
+          localPosition: e.localPosition,
+        ));
+      }
+    });
+  }
+
+  void _onPointerMove(PointerMoveEvent e) {
+    if (_touchDownPos == null) return;
+    final dist = (e.position - _touchDownPos!).distance;
+
+    if (dist > 8 && !_dragFired) {
+      _holdTimer?.cancel();
+      _dragFired = true;
+      widget.onLongPressStart?.call(LongPressStartDetails(
+        globalPosition: e.position,
+        localPosition: e.localPosition,
+      ));
+    }
+
+    if (_dragFired) {
+      widget.onLongPressMoveUpdate?.call(LongPressMoveUpdateDetails(
+        globalPosition: e.position,
+        localPosition: e.localPosition,
+        offsetFromOrigin: e.position - _touchDownPos!,
+        localOffsetFromOrigin: Offset.zero,
+      ));
+    }
+  }
+
+  void _onPointerUp(PointerUpEvent e) {
+    _holdTimer?.cancel();
+    if (_dragFired) {
+      widget.onLongPressEnd?.call(LongPressEndDetails(
+        velocity: Velocity.zero,
+        globalPosition: e.position,
+        localPosition: e.localPosition,
+      ));
+    } else {
+      widget.onTap();
+    }
+    _touchDownPos = null;
+    _dragFired = false;
+  }
+
+  void _onPointerCancel(PointerCancelEvent e) {
+    _holdTimer?.cancel();
+    if (_dragFired) {
+      widget.onLongPressCancel?.call();
+    }
+    _touchDownPos = null;
+    _dragFired = false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    return RawGestureDetector(
-      gestures: <Type, GestureRecognizerFactory>{
-        TapGestureRecognizer: GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
-          () => TapGestureRecognizer(),
-          (instance) {
-            instance.onTap = widget.onTap;
-          },
-        ),
-        LongPressGestureRecognizer: GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-          () => LongPressGestureRecognizer(
-            duration: const Duration(milliseconds: 200),
-          ),
-          (instance) {
-            if (widget.onLongPressStart != null) {
-              instance.onLongPressStart = widget.onLongPressStart;
-            }
-            if (widget.onLongPressMoveUpdate != null) {
-              instance.onLongPressMoveUpdate = widget.onLongPressMoveUpdate;
-            }
-            if (widget.onLongPressEnd != null) {
-              instance.onLongPressEnd = widget.onLongPressEnd;
-            }
-            if (widget.onLongPressCancel != null) {
-              instance.onLongPressCancel = widget.onLongPressCancel;
-            }
-          },
-        ),
-      },
+    return Listener(
+      onPointerDown: _onPointerDown,
+      onPointerMove: _onPointerMove,
+      onPointerUp: _onPointerUp,
+      onPointerCancel: _onPointerCancel,
       child: AnimatedBuilder(
         animation: _rotation,
         builder: (ctx, _) {
@@ -794,7 +857,7 @@ class _SpeedDialItem extends StatelessWidget {
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOutCubic,
+        curve: Curves.easeOutBack,
         decoration: BoxDecoration(
           color: isHovered
               ? colorScheme.surfaceBright
