@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -818,9 +819,9 @@ class _FabButtonState extends State<_FabButton>
   }
 }
 
-// ── Speed dial menu item ──
+// ── Speed dial menu item with spring hover ──
 
-class _SpeedDialItem extends StatelessWidget {
+class _SpeedDialItem extends StatefulWidget {
   final Animation<double> animation;
   final IconData icon;
   final String label;
@@ -837,13 +838,53 @@ class _SpeedDialItem extends StatelessWidget {
   });
 
   @override
+  State<_SpeedDialItem> createState() => _SpeedDialItemState();
+}
+
+class _SpeedDialItemState extends State<_SpeedDialItem>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _hoverCtrl;
+  late final Animation<double> _hoverAnim;
+
+  static const _spring = SpringDescription(
+    mass: 1,
+    stiffness: 350,
+    damping: 24,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _hoverCtrl = AnimationController(vsync: this);
+    _hoverAnim = _hoverCtrl;
+  }
+
+  @override
+  void didUpdateWidget(_SpeedDialItem oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isHovered != oldWidget.isHovered) {
+      _hoverCtrl.stop();
+      if (widget.isHovered) {
+        _hoverCtrl.animateWith(SpringSimulation(_spring, 0, 1, 0));
+      } else {
+        _hoverCtrl.animateWith(SpringSimulation(_spring, 1, 0, 0));
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _hoverCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final hoverRadius = isHovered ? 24.0 : 16.0;
     return AnimatedBuilder(
-      animation: animation,
+      animation: widget.animation,
       builder: (ctx, child) {
-        final raw = animation.value;
+        final raw = widget.animation.value;
         final clamped = raw.clamp(0.0, 1.0);
         final overshoot = raw > 1.0 ? 1.0 + (raw - 1.0) * 0.3 : raw;
         return Opacity(
@@ -857,43 +898,53 @@ class _SpeedDialItem extends StatelessWidget {
           ),
         );
       },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOutBack,
-        decoration: BoxDecoration(
-          color: isHovered
-              ? colorScheme.surfaceBright
-              : colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(hoverRadius),
-          boxShadow: [
-            BoxShadow(
-              color: colorScheme.shadow.withValues(alpha: isHovered ? 0.3 : 0.15),
-              blurRadius: isHovered ? 8 : 4,
-              offset: const Offset(0, 2),
+      child: AnimatedBuilder(
+        animation: _hoverAnim,
+        builder: (ctx, child) {
+          final lerp = _hoverAnim.value.clamp(0.0, 1.0);
+          final radius = 16.0 + lerp * 8.0;
+          final bgColor = Color.lerp(
+            colorScheme.surfaceContainerHigh,
+            colorScheme.surfaceBright,
+            lerp,
+          )!;
+          final shadowAlpha = 0.15 + lerp * 0.15;
+          final blurRadius = 4.0 + lerp * 4.0;
+          return Container(
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(radius),
+              boxShadow: [
+                BoxShadow(
+                  color: colorScheme.shadow.withValues(alpha: shadowAlpha),
+                  blurRadius: blurRadius,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(hoverRadius),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              child: Row(
-                children: [
-                  Icon(icon, size: 22, color: colorScheme.onSurface),
-                  const Spacer(),
-                  Text(label,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyMedium
-                          ?.copyWith(color: colorScheme.onSurface)),
-                ],
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(radius),
+                onTap: widget.onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Row(
+                    children: [
+                      Icon(widget.icon, size: 22, color: colorScheme.onSurface),
+                      const Spacer(),
+                      Text(widget.label,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(color: colorScheme.onSurface)),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }
