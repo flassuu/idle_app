@@ -372,7 +372,8 @@ class _MainShellState extends ConsumerState<_MainShell>
   NavItemId? _getActiveFabItem() {
     final currentPath = GoRouterState.of(context).uri.toString();
     for (final item in ref.read(navFabProvider)) {
-      if (_routeForItem(item) == currentPath) return item;
+      final route = _routeForItem(item);
+      if (currentPath == route || currentPath.startsWith('$route/')) return item;
     }
     return null;
   }
@@ -678,12 +679,12 @@ class _FabButton extends StatefulWidget {
 }
 
 class _FabButtonState extends State<_FabButton>
-    with TickerProviderStateMixin {
+    with SingleTickerProviderStateMixin {
   late final AnimationController _animCtrl;
-  late final AnimationController _iconCtrl;
-  NavItemId? _lastActiveItem;
 
-  static const _spring = SpringDescription(mass: 1, stiffness: 320, damping: 22);
+  // M3 Expressive tokens
+  // Spatial (rotation, width): spring with overshoot
+  static const _spatial = SpringDescription(mass: 1, stiffness: 350, damping: 22);
 
   @override
   void initState() {
@@ -693,24 +694,17 @@ class _FabButtonState extends State<_FabButton>
       value: widget.isOpen ? 1.0 : 0.0,
       vsync: this,
     );
-    _iconCtrl = AnimationController(vsync: this);
-    if (widget.activeItem != null) _iconCtrl.value = 1.0;
   }
 
   @override
   void didUpdateWidget(_FabButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isOpen != oldWidget.isOpen) {
-      if (widget.isOpen) _animCtrl.forward();
-      else _animCtrl.reverse();
-    }
-    if (widget.activeItem != _lastActiveItem) {
-      _lastActiveItem = widget.activeItem;
-      _iconCtrl.stop();
-      if (widget.activeItem != null) {
-        _iconCtrl.animateWith(SpringSimulation(_spring, 0, 1, 0));
+      _animCtrl.stop();
+      if (widget.isOpen) {
+        _animCtrl.animateWith(SpringSimulation(_spatial, 0, 1, 0));
       } else {
-        _iconCtrl.animateWith(SpringSimulation(_spring, 1, 0, 0));
+        _animCtrl.animateWith(SpringSimulation(_spatial, 1, 0, 0));
       }
     }
   }
@@ -718,7 +712,6 @@ class _FabButtonState extends State<_FabButton>
   @override
   void dispose() {
     _animCtrl.dispose();
-    _iconCtrl.dispose();
     super.dispose();
   }
 
@@ -788,11 +781,9 @@ class _FabButtonState extends State<_FabButton>
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final isClosed = _animCtrl.value == 0;
-    final showActive = isClosed && widget.activeItem != null;
-    final iconProgress = _animCtrl.value > 0
-        ? 1.0
-        : _iconCtrl.value.clamp(0.0, 1.0);
+    final value = _animCtrl.value;
+    final isClosed = value == 0;
+    final showLabel = isClosed && widget.activeItem != null;
 
     return Listener(
       onPointerDown: _onPointerDown,
@@ -800,21 +791,36 @@ class _FabButtonState extends State<_FabButton>
       onPointerUp: _onPointerUp,
       onPointerCancel: _onPointerCancel,
       child: AnimatedBuilder(
-        animation: Listenable.merge([_animCtrl, _iconCtrl]),
+        animation: _animCtrl,
         builder: (ctx, _) {
-          final value = _animCtrl.value;
-          final iconScale = 1.0 + iconProgress * 0.06;
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOutBack,
-            width: showActive ? 140 : 56,
+          final t = _animCtrl.value;
+          final iconRotation = t * 1.5708;
+          final bgColor = Color.lerp(
+            colorScheme.primaryContainer,
+            colorScheme.primary,
+            t,
+          )!;
+          final fgColor = Color.lerp(
+            colorScheme.onPrimaryContainer,
+            colorScheme.onPrimary,
+            t,
+          )!;
+          final iconData = t > 0
+              ? Icons.close_rounded
+              : (widget.activeItem?.icon ?? Icons.menu_rounded);
+
+          return Container(
+            constraints: BoxConstraints(
+              minWidth: 56,
+              maxWidth: showLabel ? 200 : 56,
+            ),
             height: 56,
+            padding: EdgeInsets.only(
+              left: 14,
+              right: showLabel ? 16 : 14,
+            ),
             decoration: BoxDecoration(
-              color: Color.lerp(
-                colorScheme.primaryContainer,
-                colorScheme.primary,
-                value,
-              ),
+              color: bgColor,
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
@@ -827,39 +833,29 @@ class _FabButtonState extends State<_FabButton>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const SizedBox(width: 14),
                 Transform.rotate(
-                  angle: value * 1.5708,
-                  child: Transform.scale(
-                    scale: iconScale,
-                    child: Icon(
-                      _animCtrl.value > 0
-                          ? Icons.close_rounded
-                          : widget.activeItem?.icon ?? Icons.menu_rounded,
-                      color: Color.lerp(
-                        colorScheme.onPrimaryContainer,
-                        colorScheme.onPrimary,
-                        value,
-                      ),
-                      size: 28,
-                    ),
-                  ),
+                  angle: iconRotation,
+                  child: Icon(iconData, color: fgColor, size: 28),
                 ),
-                if (showActive) ...[
-                  const SizedBox(width: 8),
-                  AnimatedScale(
-                    scale: showActive ? 1.0 : 0.0,
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOutBack,
-                    child: Text(
-                      widget.activeItem!.label,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onPrimaryContainer,
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 350),
+                  curve: Curves.easeOutBack,
+                  alignment: Alignment.centerLeft,
+                  child: showLabel
+                      ? Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: Text(
+                            widget.activeItem!.label,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(color: fgColor),
+                            overflow: TextOverflow.fade,
+                            maxLines: 1,
                           ),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                ],
+                        )
+                      : const SizedBox(width: 0, height: 28),
+                ),
               ],
             ),
           );
@@ -892,39 +888,40 @@ class _SpeedDialItem extends StatefulWidget {
 }
 
 class _SpeedDialItemState extends State<_SpeedDialItem>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _hoverCtrl;
-  late final Animation<double> _hoverAnim;
+    with TickerProviderStateMixin {
+  late final AnimationController _spatialCtrl;
+  late final AnimationController _effectCtrl;
 
-  static const _spring = SpringDescription(
-    mass: 1,
-    stiffness: 350,
-    damping: 24,
-  );
+  static const _spatial = SpringDescription(mass: 1, stiffness: 350, damping: 22);
+  static const _effect = SpringDescription(mass: 1, stiffness: 350, damping: 35);
 
   @override
   void initState() {
     super.initState();
-    _hoverCtrl = AnimationController(vsync: this);
-    _hoverAnim = _hoverCtrl;
+    _spatialCtrl = AnimationController(vsync: this);
+    _effectCtrl = AnimationController(vsync: this);
   }
 
   @override
   void didUpdateWidget(_SpeedDialItem oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.isHovered != oldWidget.isHovered) {
-      _hoverCtrl.stop();
+      _spatialCtrl.stop();
+      _effectCtrl.stop();
       if (widget.isHovered) {
-        _hoverCtrl.animateWith(SpringSimulation(_spring, 0, 1, 0));
+        _spatialCtrl.animateWith(SpringSimulation(_spatial, 0, 1, 0));
+        _effectCtrl.animateWith(SpringSimulation(_effect, 0, 1, 0));
       } else {
-        _hoverCtrl.animateWith(SpringSimulation(_spring, 1, 0, 0));
+        _spatialCtrl.animateWith(SpringSimulation(_spatial, 1, 0, 0));
+        _effectCtrl.animateWith(SpringSimulation(_effect, 1, 0, 0));
       }
     }
   }
 
   @override
   void dispose() {
-    _hoverCtrl.dispose();
+    _spatialCtrl.dispose();
+    _effectCtrl.dispose();
     super.dispose();
   }
 
@@ -949,17 +946,18 @@ class _SpeedDialItemState extends State<_SpeedDialItem>
         );
       },
       child: AnimatedBuilder(
-        animation: _hoverAnim,
+        animation: Listenable.merge([_spatialCtrl, _effectCtrl]),
         builder: (ctx, child) {
-          final lerp = _hoverAnim.value.clamp(0.0, 1.0);
-          final radius = 16.0 + lerp * 8.0;
+          final s = _spatialCtrl.value.clamp(0.0, 1.0);
+          final e = _effectCtrl.value.clamp(0.0, 1.0);
+          final radius = 16.0 + s * 8.0;
           final bgColor = Color.lerp(
             colorScheme.surfaceContainerHigh,
             colorScheme.surfaceBright,
-            lerp,
+            e,
           )!;
-          final shadowAlpha = 0.15 + lerp * 0.15;
-          final blurRadius = 4.0 + lerp * 4.0;
+          final shadowAlpha = 0.15 + s * 0.15;
+          final blurRadius = 4.0 + s * 4.0;
           return Container(
             decoration: BoxDecoration(
               color: bgColor,
