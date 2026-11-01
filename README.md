@@ -13,7 +13,7 @@ A local-first, privacy-focused productivity app built with Flutter. Combines tas
 - **Stats** — Aggregated insights across all modules (planned)
 - **Material You** — Dynamic color theming with AMOLED mode and custom fonts
 - **Nav bar** — Drag-and-drop toolbar and FAB customization
-- **Localization** — Spanish (es) via ARB, extendable
+- **Localization** — English and Russian, hand-written, one place to add a language
 
 ## Tech stack
 
@@ -45,4 +45,5 @@ lib/
 └── main.dart          # Entrypoint
 ```
 
-See `AGENTS.md` for detailed architecture notes and conventions.
+See `AGENTS.md` for conventions and commands, and [`docs/`](docs/README.md) for
+architecture, data model and feature contracts.
