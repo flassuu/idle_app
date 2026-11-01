@@ -115,9 +115,9 @@ The owner keeps product notes in an Obsidian vault. The vault is the source for
 
 | Read | Path (relative to `$HOME`) |
 |---|---|
-| Intent, scope, current state | `Documents/Obsidian/kernel.v02/06 - Projects/201_IDLE/Description.md` |
-| Owner's ideas and backlog | `Documents/Obsidian/kernel.v02/06 - Projects/201_IDLE/Ideas.md` |
-| Work log | `Documents/Obsidian/kernel.v02/06 - Projects/201_IDLE/Sessions.md` |
+| Intent, scope, current state | `Documents/Obsidian/kernel.v02/06 - Projects/101_IDLE/Description.md` |
+| Owner's ideas and backlog | `Documents/Obsidian/kernel.v02/06 - Projects/101_IDLE/Ideas.md` |
+| Work log | `Documents/Obsidian/kernel.v02/06 - Projects/101_IDLE/Sessions.md` |
 
 Rules:
 

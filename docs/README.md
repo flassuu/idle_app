@@ -37,4 +37,4 @@ contracts and invariants — the things you cannot read off a widget tree.
 
 - `../AGENTS.md` — how to work in this repository
 - `../README.md` — what the app is
-- Obsidian vault, `06 - Projects/201_IDLE/Description.md` — owner-facing summary
+- Obsidian vault, `06 - Projects/101_IDLE/Description.md` — owner-facing summary
