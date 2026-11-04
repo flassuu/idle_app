@@ -100,8 +100,10 @@ class DashboardSectionsNotifier
   DashboardSectionsNotifier() : super(SettingsService.getDashboardSections());
 
   void reorder(int oldIndex, int newIndex) {
-    final item = state.removeAt(oldIndex);
-    state.insert(newIndex, item);
+    final list = [...state];
+    final item = list.removeAt(oldIndex);
+    list.insert(newIndex, item);
+    state = list;
     SettingsService.setDashboardSections(state);
   }
 

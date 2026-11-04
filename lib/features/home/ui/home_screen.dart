@@ -40,6 +40,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _isAddRevealed = false;
   static const _revealThreshold = 60.0;
 
+  int? _tileDragIndex;
+  int? _tilePredictedIndex;
+
+  void _onTileDragUpdate(int index, int predictedIndex) {
+    if (!mounted) return;
+    if (_tileDragIndex != index || _tilePredictedIndex != predictedIndex) {
+      setState(() {
+        _tileDragIndex = index;
+        _tilePredictedIndex = predictedIndex;
+      });
+    }
+  }
+
+  void _onTileDragEnd() {
+    if (!mounted) return;
+    setState(() {
+      _tileDragIndex = null;
+      _tilePredictedIndex = null;
+    });
+  }
+
   bool _onScrollNotification(ScrollNotification n) {
     if (n is ScrollUpdateNotification) {
       final overscroll = n.metrics.pixels - n.metrics.maxScrollExtent;
@@ -143,37 +164,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   onNotification: _onScrollNotification,
                   child: ScrollConfiguration(
                     behavior: const _BouncingBehavior(),
-                    child: ReorderableListView.builder(
+                    child: ListView.builder(
                         physics: const _NoScrollDuringTileDrag(
                             parent: AlwaysScrollableScrollPhysics()),
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
                         itemCount: sections.length,
-                        buildDefaultDragHandles: true,
-                        onReorderItem: (oldIndex, newIndex) {
-                          ref
-                              .read(dashboardSectionsProvider.notifier)
-                              .reorder(oldIndex, newIndex);
-                        },
-                        proxyDecorator: (child, _, _) => Transform(
-                          transform:
-                              Matrix4.diagonal3Values(1.05, 1.05, 1.0)
-                                ..rotateZ(0.02),
-                          child: Material(
-                            elevation: 12,
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              decoration: BoxDecoration(
-                                borderRadius:
-                                    BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: colorScheme.primary,
-                                  width: 2.5,
-                                ),
-                              ),
-                              child: child,
-                            ),
-                          ),
-                        ),
                         itemBuilder: (ctx, index) {
                           final section = sections[index];
                           return SmoothAppearAnimation(
@@ -182,9 +177,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             slideY: 20,
                             child: _SwipeableTile(
                             section: section,
+                            index: index,
+                            sectionCount: sections.length,
+                            draggedIndex: _tileDragIndex,
+                            predictedIndex: _tilePredictedIndex,
+                            onDragUpdate: _onTileDragUpdate,
+                            onDragEnd: _onTileDragEnd,
                             onDelete: () => _deleteTile(section),
                             onSettings: () =>
                                 _showTileSettings(section),
+                            onReorder: (i, j) => ref
+                                .read(dashboardSectionsProvider.notifier)
+                                .reorder(i, j),
                             child: _TileCard(
                               section: section,
                               now: now,
@@ -469,20 +473,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 }
 
-// ── Swipeable Tile ──
+// ── Swipeable Tile (long-press → axis lock → mode) ──
+//  horizontal mode: swipe actions (delete / settings)
+//  vertical mode:   reorder via DashboardSectionsNotifier.reorder()
+
+enum _TileMode { horizontal, vertical }
 
 class _SwipeableTile extends StatefulWidget {
   final DashboardSection section;
+  final int index;
+  final int sectionCount;
+  final int? draggedIndex;
+  final int? predictedIndex;
+  final void Function(int index, int predictedIndex)? onDragUpdate;
+  final VoidCallback? onDragEnd;
   final Widget child;
   final VoidCallback onDelete;
   final VoidCallback onSettings;
+  final void Function(int oldIndex, int newIndex) onReorder;
 
   const _SwipeableTile({
     super.key,
     required this.section,
+    required this.index,
+    required this.sectionCount,
+    this.draggedIndex,
+    this.predictedIndex,
+    this.onDragUpdate,
+    this.onDragEnd,
     required this.child,
     required this.onDelete,
     required this.onSettings,
+    required this.onReorder,
   });
 
   @override
@@ -490,34 +512,105 @@ class _SwipeableTile extends StatefulWidget {
 }
 
 class _SwipeableTileState extends State<_SwipeableTile> {
-  double _dragX = 0.0;
-  bool _hapticsTriggered = false;
-  static const _dismissFraction = 0.22;
+  bool _isSelected = false;
+  _TileMode? _mode;
+
   int? _pointerId;
   double _startX = 0;
+  double _startY = 0;
+  double _dragX = 0;
+  double _dragY = 0;
+  Timer? _longPressTimer;
+  bool _longPressFired = false;
+
+  static const _longPressMs = 300;
+  static const _axisLockThreshold = 15.0;
+  static const _dismissFraction = 0.22;
+  bool _hapticsTriggered = false;
+
+  @override
+  void dispose() {
+    _longPressTimer?.cancel();
+    super.dispose();
+  }
 
   void _onPointerDown(PointerDownEvent event) {
+    if (ShellController.anyTileDragging) return;
     _pointerId = event.pointer;
     _startX = event.position.dx;
+    _startY = event.position.dy;
     _dragX = 0;
-    ShellController.anyTileDragging = true;
+    _dragY = 0;
+    _isSelected = false;
+    _mode = null;
+    _longPressFired = false;
+    _hapticsTriggered = false;
+
+    _longPressTimer = Timer(Duration(milliseconds: _longPressMs), () {
+      if (!mounted) return;
+      HapticFeedback.mediumImpact();
+      setState(() {
+        _isSelected = true;
+        _longPressFired = true;
+      });
+      ShellController.anyTileDragging = true;
+    });
+
     setState(() {});
   }
 
   void _onPointerMove(PointerMoveEvent event) {
     if (event.pointer != _pointerId) return;
-    _dragX = event.position.dx - _startX;
-    setState(() {});
 
-    final width = context.size?.width ?? 400;
-    final reached = _dragX.abs() > width * _dismissFraction;
-    if (reached && !_hapticsTriggered) {
-      HapticFeedback.mediumImpact();
-      _hapticsTriggered = true;
-    } else if (!reached && _hapticsTriggered) {
-      HapticFeedback.mediumImpact();
-      _hapticsTriggered = false;
+    if (!_longPressFired) {
+      final dx = (event.position.dx - _startX).abs();
+      final dy = (event.position.dy - _startY).abs();
+      if (dx > 10 || dy > 10) {
+        _longPressTimer?.cancel();
+        _finishDrag();
+      }
+      return;
     }
+
+    if (_mode == null) {
+      final dx = (event.position.dx - _startX).abs();
+      final dy = (event.position.dy - _startY).abs();
+      if (dx > _axisLockThreshold || dy > _axisLockThreshold) {
+        setState(() {
+          _mode = dx > dy ? _TileMode.horizontal : _TileMode.vertical;
+        });
+        _dragX = 0;
+        _dragY = 0;
+        if (_mode == _TileMode.horizontal) {
+          _startX = event.position.dx;
+        } else {
+          _startY = event.position.dy;
+        }
+      }
+      return;
+    }
+
+    setState(() {
+      if (_mode == _TileMode.horizontal) {
+        _dragX = event.position.dx - _startX;
+        final width = context.size?.width ?? 400;
+        final reached = _dragX.abs() > width * _dismissFraction;
+        if (reached && !_hapticsTriggered) {
+          HapticFeedback.mediumImpact();
+          _hapticsTriggered = true;
+        } else if (!reached && _hapticsTriggered) {
+          HapticFeedback.mediumImpact();
+          _hapticsTriggered = false;
+        }
+      } else {
+        _dragY = event.position.dy - _startY;
+        final tileH = context.size?.height ?? 200;
+        final steps = (_dragY / (tileH / 3)).round();
+        final predicted = (widget.index + steps)
+            .clamp(0, widget.sectionCount - 1);
+        widget.onDragUpdate?.call(widget.index, predicted);
+      }
+    });
   }
 
   void _onPointerUp(PointerUpEvent event) {
@@ -531,64 +624,180 @@ class _SwipeableTileState extends State<_SwipeableTile> {
   }
 
   void _finishDrag() {
-    ShellController.anyTileDragging = false;
+    _longPressTimer?.cancel();
+    _longPressTimer = null;
     _pointerId = null;
-    _hapticsTriggered = false;
-    final width = context.size?.width ?? 400;
-    if (_dragX.abs() > width * _dismissFraction) {
-      if (_dragX < 0) {
-        widget.onDelete();
-      } else {
-        widget.onSettings();
+
+    bool triggersParentRebuild = false;
+
+    if (_mode == _TileMode.horizontal) {
+      final width = context.size?.width ?? 400;
+      if (_dragX.abs() > width * _dismissFraction) {
+        if (_dragX < 0) {
+          widget.onDelete();
+          triggersParentRebuild = true;
+        } else {
+          widget.onSettings();
+        }
+      }
+    } else if (_mode == _TileMode.vertical) {
+      final tileH = context.size?.height ?? 200;
+      final steps = (_dragY / (tileH / 3)).round();
+      if (steps != 0) {
+        final newIndex = (widget.index + steps)
+            .clamp(0, widget.sectionCount - 1);
+        if (newIndex != widget.index) {
+          widget.onReorder(widget.index, newIndex);
+          HapticFeedback.lightImpact();
+          triggersParentRebuild = true;
+        }
       }
     }
-    _dragX = 0.0;
-    if (mounted) setState(() {});
+
+    // Notify parent that drag ended (for shift cleanup)
+    widget.onDragEnd?.call();
+
+    _isSelected = false;
+    ShellController.anyTileDragging = false;
+    _mode = null;
+    _dragX = 0;
+    _dragY = 0;
+    _hapticsTriggered = false;
+    _longPressFired = false;
+
+    if (mounted && !triggersParentRebuild) {
+      setState(() {});
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final isHoriz = _mode == _TileMode.horizontal;
+    final isVert = _mode == _TileMode.vertical;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
+    final Widget childContent = ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: widget.child,
+    );
+
+    // ── shift calculation for non-dragged tiles during reorder ──
+    double shiftY = 0;
+    final isAnyDragging = widget.draggedIndex != null;
+    if (isAnyDragging && widget.index != widget.draggedIndex) {
+      const tileH = 120.0;
+      final dragIdx = widget.draggedIndex!;
+      final predIdx = widget.predictedIndex ?? dragIdx;
+      if (predIdx > dragIdx) {
+        if (widget.index > dragIdx && widget.index <= predIdx) {
+          shiftY = tileH;
+        }
+      } else if (predIdx < dragIdx) {
+        if (widget.index < dragIdx && widget.index >= predIdx) {
+          shiftY = -tileH;
+        }
+      }
+    }
+
+    // ── vertical mode: entire tile translates + proxy effects ──
+    if (isVert) {
+      const proxyScale = 1.05;
+      const proxyRotate = 0.02;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
         child: Listener(
           onPointerDown: _onPointerDown,
           onPointerMove: _onPointerMove,
           onPointerUp: _onPointerUp,
           onPointerCancel: _onPointerCancel,
-          child: Stack(
-            children: [
-              if (_dragX < 0)
-                Positioned.fill(
+          child: Transform(
+            transform: Matrix4.translationValues(0, _dragY, 0),
+            alignment: Alignment.center,
+            transformHitTests: false,
+            child: Transform.scale(
+              scale: proxyScale,
+              alignment: Alignment.center,
+              child: Transform.rotate(
+                angle: proxyRotate,
+                child: Material(
+                  elevation: 24,
+                  borderRadius: BorderRadius.circular(12),
                   child: Container(
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 20),
-                    color: colorScheme.errorContainer,
-                    child: Icon(Icons.delete_outline,
-                        color: colorScheme.error),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: _isSelected
+                          ? Border.all(color: colorScheme.primary, width: 2.5)
+                          : null,
+                    ),
+                    child: childContent,
                   ),
                 ),
-              if (_dragX > 0)
-                Positioned.fill(
-                  child: Container(
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.only(left: 20),
-                    color: colorScheme.primaryContainer,
-                    child: Icon(Icons.settings_outlined,
-                        color: colorScheme.primary),
-                  ),
-                ),
-              Transform(
-                transform:
-                    Matrix4.translationValues(_dragX, 0, 0),
-                child: widget.child,
               ),
-            ],
+            ),
           ),
         ),
+      );
+    }
+
+    // ── horizontal / idle mode ──
+    final Widget tileBody = Stack(
+      children: [
+        if (isHoriz) ...[
+          if (_dragX < 0)
+            Positioned.fill(
+              child: Container(
+                alignment: Alignment.centerRight,
+                padding: const EdgeInsets.only(right: 20),
+                color: colorScheme.errorContainer,
+                child: Icon(Icons.delete_outline,
+                    color: colorScheme.error),
+              ),
+            ),
+          if (_dragX > 0)
+            Positioned.fill(
+              child: Container(
+                alignment: Alignment.centerLeft,
+                padding: const EdgeInsets.only(left: 20),
+                color: colorScheme.primaryContainer,
+                child: Icon(Icons.settings_outlined,
+                    color: colorScheme.primary),
+              ),
+            ),
+        ],
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: _isSelected
+                ? Border.all(color: colorScheme.primary, width: 2.5)
+                : null,
+          ),
+          child: isHoriz
+              ? Transform(
+                  transform: Matrix4.translationValues(_dragX, 0, 0),
+                  alignment: Alignment.topLeft,
+                  transformHitTests: false,
+                  child: childContent,
+                )
+              : childContent,
+        ),
+      ],
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Listener(
+        onPointerDown: _onPointerDown,
+        onPointerMove: _onPointerMove,
+        onPointerUp: _onPointerUp,
+        onPointerCancel: _onPointerCancel,
+        child: shiftY != 0
+            ? Transform(
+                transform: Matrix4.translationValues(0, shiftY, 0),
+                alignment: Alignment.center,
+                transformHitTests: false,
+                child: tileBody,
+              )
+            : tileBody,
       ),
     );
   }
